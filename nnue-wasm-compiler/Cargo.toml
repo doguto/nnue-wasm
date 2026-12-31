@@ -1,0 +1,11 @@
+[package]
+name = "nnue-wasm-compiler"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+description = "Generates WebAssembly SIMD kernels for NNUE networks"
+license = "GPL-3.0-only"
+publish = false
+
+[profile.release]
+overflow-checks = true

@@ -1,0 +1,10 @@
+network ka2_2048_8_64
+features 1791 active 40
+transformer 2048
+pairwise_mul clamp 127 shift 7
+stacks 8
+affine 8
+sqr_concat_clip shift 6
+affine 64
+clip shift 6
+affine 1
