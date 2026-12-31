@@ -70,12 +70,21 @@ stack.pop();
 
 ## 速度
 
-やねうら王の Wasm 版に組み込んだときの探索速度（`simd128`、1 スレッド、深さ固定、Node.js 22、Xeon 2.3GHz、中央値）。
+同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64 と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
 
-| ネットワーク | やねうら王 | nnue-wasm | 比 |
-| --- | --- | --- | --- |
-| つようら王11mini（4096） | 137k nps | 341k nps | 2.5 倍 |
-| つようら王11micro（2048） | 219k nps | 422k nps | 1.9 倍 |
+差分計算と推論を合わせた、評価 1 回の時間。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/evaluation-dark.svg">
+  <img alt="評価 1 回の時間" src="benchmarks/results/evaluation-light.svg">
+</picture>
+
+やねうら王に組み込んだときの探索速度。`relaxed` では元の 1.3〜1.5 倍、`simd128` では 1.2〜1.3 倍になる。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
+  <img alt="探索速度" src="benchmarks/results/search-light.svg">
+</picture>
 
 ## テスト
 

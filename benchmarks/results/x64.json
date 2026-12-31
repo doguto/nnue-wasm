@@ -1,0 +1,38 @@
+{
+  "cpu": "Intel(R) Xeon(R) Platinum 8370C CPU @ 2.80GHz",
+  "arch": "x64",
+  "node": "v24.22.3",
+  "evaluation": {
+    "micro": {
+      "nnue-wasm-relaxed": 1693,
+      "nnue-wasm-simd128": 1916,
+      "yaneuraou-relaxed": 2088,
+      "yaneuraou": 2588,
+      "haitaka": 3105,
+      "ahoshogi": 2055
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 3046,
+      "nnue-wasm-simd128": 3367,
+      "yaneuraou-relaxed": 3926,
+      "yaneuraou": 4708,
+      "chinpansy": 4914,
+      "haitaka": 5818,
+      "ahoshogi": 3911
+    }
+  },
+  "search": {
+    "micro": {
+      "nnue-wasm-relaxed": 429866,
+      "nnue-wasm-simd128": 413299,
+      "yaneuraou-relaxed": 359676,
+      "yaneuraou": 328375
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 311079,
+      "nnue-wasm-simd128": 297317,
+      "yaneuraou-relaxed": 259186,
+      "yaneuraou": 233623
+    }
+  }
+}

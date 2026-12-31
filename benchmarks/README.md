@@ -30,4 +30,4 @@ EMSDK=<emsdk 7.0.5> EMSDK_YANEURAOU=<emsdk 3.1.43> benchmarks/build.sh networks 
 node benchmarks/run.js build networks result.json
 ```
 
-`Benchmark` ワークフローは x64 と arm64 で実行し、`x64.json` と `arm64.json` を成果物に残す。これを `results/` に置いて `node benchmarks/chart.js benchmarks/results` を実行すると、グラフを更新できる。
+`Benchmark` ワークフローは x64 と arm64 で実行し、結果を `x64.json` と `arm64.json` として成果物と実行ページに残す。これを `results/` に置いて `node benchmarks/chart.js benchmarks/results` を実行すると、グラフを更新できる。

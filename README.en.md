@@ -68,12 +68,21 @@ Keep one `AccumulatorStack` per search thread. `Weights` is read-only and can be
 
 ## Speed
 
-Search speed of the Wasm build of YaneuraOu (`simd128`, 1 thread, fixed depth, Node.js 22, Xeon 2.3GHz, median).
+Compared with other Wasm implementations running the same networks (Tsuyouraou 11 mini / micro, width 4096 / 2048). GitHub Actions x64 and arm64, Node.js 24, 1 thread, median. See [`benchmarks/`](benchmarks/) for the conditions and how to reproduce (Japanese).
 
-| Network width | YaneuraOu | nnue-wasm | Ratio |
-| --- | --- | --- | --- |
-| 4096 | 137k nps | 341k nps | 2.5x |
-| 2048 | 219k nps | 422k nps | 1.9x |
+Time per evaluation, incremental update and inference together:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/evaluation-dark.svg">
+  <img alt="Time per evaluation" src="benchmarks/results/evaluation-light.svg">
+</picture>
+
+Search speed inside YaneuraOu: 1.3x to 1.5x the original with `relaxed`, 1.2x to 1.3x with `simd128`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
+  <img alt="Search speed" src="benchmarks/results/search-light.svg">
+</picture>
 
 ## Credits
 

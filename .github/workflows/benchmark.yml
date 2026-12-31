@@ -3,7 +3,7 @@ name: Benchmark
 on:
   workflow_dispatch:
   push:
-    paths: [benchmarks/**, .github/workflows/benchmark.yml]
+    paths: [benchmarks/**, '!benchmarks/results/**', '!**.md', .github/workflows/benchmark.yml]
 
 permissions:
   contents: read

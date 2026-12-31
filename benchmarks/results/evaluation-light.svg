@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="942" height="506" viewBox="-16 -8 942 506" font-family="system-ui, sans-serif" font-size="13">
+<rect x="-16" y="-8" width="100%" height="100%" fill="#ffffff"/>
+<text x="0" y="16" fill="#666666">µs per evaluation, lower is better</text>
+<text x="0" y="48" fill="#191919" font-weight="600">4096 · x64</text>
+<text x="150" y="77" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (relaxed)</text>
+<path d="M158 64h108.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#257de0"/>
+<text x="276.6" y="77" fill="#191919">3.05</text>
+<text x="150" y="103" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M158 90h120.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#257de0"/>
+<text x="288.4" y="103" fill="#191919">3.37</text>
+<text x="150" y="129" text-anchor="end" fill="#666666">ahoshogi</text>
+<path d="M158 116h140.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="308.5" y="129" fill="#191919">3.91</text>
+<text x="150" y="155" text-anchor="end" fill="#666666">YaneuraOu (relaxed)</text>
+<path d="M158 142h141.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="309.1" y="155" fill="#191919">3.93</text>
+<text x="150" y="181" text-anchor="end" fill="#666666">YaneuraOu</text>
+<path d="M158 168h170.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="338.0" y="181" fill="#191919">4.71</text>
+<text x="150" y="207" text-anchor="end" fill="#666666">chinpansy</text>
+<path d="M158 194h177.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="345.6" y="207" fill="#191919">4.91</text>
+<text x="150" y="233" text-anchor="end" fill="#666666">haitaka-variants</text>
+<path d="M158 220h211.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="379.0" y="233" fill="#191919">5.82</text>
+<path d="M158 60v182" stroke="#c2c2c2"/>
+<text x="465" y="48" fill="#191919" font-weight="600">2048 · x64</text>
+<text x="615" y="77" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (relaxed)</text>
+<path d="M623 64h58.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#257de0"/>
+<text x="691.6" y="77" fill="#191919">1.69</text>
+<text x="615" y="103" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M623 90h66.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#257de0"/>
+<text x="699.8" y="103" fill="#191919">1.92</text>
+<text x="615" y="129" text-anchor="end" fill="#666666">ahoshogi</text>
+<path d="M623 116h71.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="704.9" y="129" fill="#191919">2.06</text>
+<text x="615" y="155" text-anchor="end" fill="#666666">YaneuraOu (relaxed)</text>
+<path d="M623 142h73.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="706.2" y="155" fill="#191919">2.09</text>
+<text x="615" y="181" text-anchor="end" fill="#666666">YaneuraOu</text>
+<path d="M623 168h91.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="724.6" y="181" fill="#191919">2.59</text>
+<text x="615" y="207" text-anchor="end" fill="#666666">haitaka-variants</text>
+<path d="M623 194h110.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="743.7" y="207" fill="#191919">3.10</text>
+<path d="M623 60v156" stroke="#c2c2c2"/>
+<text x="0" y="278" fill="#191919" font-weight="600">4096 · arm64</text>
+<text x="150" y="307" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (relaxed)</text>
+<path d="M158 294h110.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#257de0"/>
+<text x="278.7" y="307" fill="#191919">3.10</text>
+<text x="150" y="333" text-anchor="end" fill="#666666">YaneuraOu (relaxed)</text>
+<path d="M158 320h116.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="284.3" y="333" fill="#191919">3.26</text>
+<text x="150" y="359" text-anchor="end" fill="#666666">haitaka-variants</text>
+<path d="M158 346h139.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="307.6" y="359" fill="#191919">3.89</text>
+<text x="150" y="385" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M158 372h161.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#257de0"/>
+<text x="329.8" y="385" fill="#191919">4.49</text>
+<text x="150" y="411" text-anchor="end" fill="#666666">chinpansy</text>
+<path d="M158 398h178.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="346.8" y="411" fill="#191919">4.95</text>
+<text x="150" y="437" text-anchor="end" fill="#666666">YaneuraOu</text>
+<path d="M158 424h194.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="362.3" y="437" fill="#191919">5.37</text>
+<text x="150" y="463" text-anchor="end" fill="#666666">ahoshogi</text>
+<path d="M158 450h195.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#b4b4b4"/>
+<text x="363.8" y="463" fill="#191919">5.41</text>
+<path d="M158 290v182" stroke="#c2c2c2"/>
+<text x="465" y="278" fill="#191919" font-weight="600">2048 · arm64</text>
+<text x="615" y="307" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (relaxed)</text>
+<path d="M623 294h55.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#257de0"/>
+<text x="688.6" y="307" fill="#191919">1.61</text>
+<text x="615" y="333" text-anchor="end" fill="#666666">YaneuraOu (relaxed)</text>
+<path d="M623 320h59.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="692.1" y="333" fill="#191919">1.71</text>
+<text x="615" y="359" text-anchor="end" fill="#666666">haitaka-variants</text>
+<path d="M623 346h71.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="704.5" y="359" fill="#191919">2.04</text>
+<text x="615" y="385" text-anchor="end" fill="#191919" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M623 372h92.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#257de0"/>
+<text x="725.0" y="385" fill="#191919">2.60</text>
+<text x="615" y="411" text-anchor="end" fill="#666666">ahoshogi</text>
+<path d="M623 398h98.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="731.7" y="411" fill="#191919">2.78</text>
+<text x="615" y="437" text-anchor="end" fill="#666666">YaneuraOu</text>
+<path d="M623 424h112.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#b4b4b4"/>
+<text x="745.6" y="437" fill="#191919">3.15</text>
+<path d="M623 290v156" stroke="#c2c2c2"/>
+</svg>
