@@ -18,8 +18,6 @@ static nnue_wasm::RawNetwork random_network(std::mt19937& rng) {
     auto uniform = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
     net.ft_biases.resize(Simd::kWidth);
     for (auto& b : net.ft_biases) b = int16_t(uniform(-200, 200));
-    net.ft_weights.resize(size_t(Simd::kFeatures) * Simd::kWidth);
-    for (auto& w : net.ft_weights) w = int16_t(rng() % 500 ? int(rng() % 81) - 40 : uniform(-700, 700));
     net.stacks.resize(Simd::kStacks);
     for (auto& stack : net.stacks)
         for (const auto& s : net.shape.affines) {
@@ -40,19 +38,26 @@ static void expect(bool ok, const char* what) {
 
 int main(int argc, char** argv) {
     std::mt19937 rng(20260101);
-    nnue_wasm::RawNetwork raw;
+    auto a = std::make_unique<Scalar::Weights>();
+    auto b = std::make_unique<Simd::Weights>();
     if (argc > 1) {
         std::ifstream in(argv[1], std::ios::binary);
         const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), {});
-        const std::string error = nnue_wasm::parse_network(data.data(), data.size(), Simd::shape(), raw);
-        expect(error.empty(), error.c_str());
+        expect(!nnue_wasm::load_network<Simd>(data.data(), data.size() - 1, *b).empty(), "truncated file");
+        for (const auto& error : {nnue_wasm::load_network<Scalar>(data.data(), data.size(), *a),
+                                  nnue_wasm::load_network<Simd>(data.data(), data.size(), *b)})
+            expect(error.empty(), error.c_str());
     } else {
-        raw = random_network(rng);
+        std::vector<int16_t> row(Simd::kWidth);
+        for (int feature = 0; feature < Simd::kFeatures; ++feature) {
+            for (auto& w : row) w = int16_t(rng() % 500 ? int(rng() % 81) - 40 : int(rng() % 1401) - 700);
+            Scalar::pack_feature(*a, feature, row.data());
+            Simd::pack_feature(*b, feature, row.data());
+        }
+        const auto raw = random_network(rng);
+        Scalar::pack(raw, *a);
+        Simd::pack(raw, *b);
     }
-    auto a = std::make_unique<Scalar::Weights>();
-    auto b = std::make_unique<Simd::Weights>();
-    Scalar::pack(raw, *a);
-    Simd::pack(raw, *b);
 
     constexpr int W = Simd::kWidth;
     struct Pair { alignas(64) int16_t s[W]; alignas(64) int16_t v[W]; };

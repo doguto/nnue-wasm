@@ -37,17 +37,17 @@ struct Board { int piece[4]; int king[2]; };
 
 struct ToyFeatures {
     using Position = Board;
-    struct Change { int from = -1, to = -1; int mover = 0; int king[2] = {0, 0}; bool reset[2] = {false, false}; };
+    struct Change { int from = -1, to = -1; bool reset[2] = {false, false}; };
     static constexpr int kMaxActive = 4, kMaxChanged = 1;
     static int index(int square, int king) { return (square + 32 * king) % 64; }
     static bool needs_refresh(const Change& c, int perspective) { return c.reset[perspective]; }
     template<typename List> static void active(const Position& b, int perspective, List& out) {
         for (int s : b.piece) out.push(index(s, b.king[perspective]));
     }
-    template<typename List> static void changed(const Change& c, int perspective, List& removed, List& added) {
+    template<typename List> static void changed(const Board& b, const Change& c, int perspective, List& removed, List& added) {
         if (c.from < 0) return;
-        removed.push(index(c.from, c.king[perspective]));
-        added.push(index(c.to, c.king[perspective]));
+        removed.push(index(c.from, b.king[perspective]));
+        added.push(index(c.to, b.king[perspective]));
     }
 };
 
@@ -72,8 +72,6 @@ int main() {
                 change.from = piece;
                 piece = change.to = int(rng() % 32);
             }
-            change.king[0] = b.king[0];
-            change.king[1] = b.king[1];
             boards.push_back(b);
         } else if (action == 2 && boards.size() > 1) {
             stack.pop();

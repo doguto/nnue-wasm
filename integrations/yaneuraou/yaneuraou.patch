@@ -1,0 +1,94 @@
+diff --git a/source/eval/nnue/evaluate_nnue.cpp b/source/eval/nnue/evaluate_nnue.cpp
+index c2fc30c..1ff0685 100644
+--- a/source/eval/nnue/evaluate_nnue.cpp
++++ b/source/eval/nnue/evaluate_nnue.cpp
+@@ -854,6 +854,12 @@ void load_eval(LazyNumaReplicatedSystemWide<NNUE::NnueNetworks>& network, const
+ 				if (!stream.is_open())
+ 					return Tools::Result(Tools::ResultCode::FileNotFound);
+ 
++#if defined(USE_NNUE_WASM)
++                if (const auto error = NNUE::Wasm::load(stream); !error.empty()) {
++                    sync_cout << "info string " << error << sync_endl;
++                    return Tools::Result(Tools::ResultCode::FileMismatch);
++                }
++#endif
+                 return NNUE::ReadParameters(
+                   network, options,
+                   stream, &failed_file);
+@@ -906,7 +912,21 @@ Value evaluate(const NNUE::NnueNetworks& network, const Position& pos) {
+ }
+ 
+ Value evaluate(const NNUE::NnueNetworks& network, const Position& pos, NNUE::AccumulatorStack& stack, NNUE::AccumulatorCaches& refreshTable) {
++#if defined(USE_NNUE_WASM)
++    (void) refreshTable;
++    const int bucket = NNUE::stack_index_for_nnue(pos, network, &stack.latest());
++    const int output = stack.wasm.evaluate(*NNUE::Wasm::weights, pos, pos.side_to_move(), bucket);
++    const Value score = std::clamp(Value(output / NNUE::FV_SCALE), -VALUE_MAX_EVAL, VALUE_MAX_EVAL);
++#if defined(NNUE_WASM_VERIFY)
++    if (score != evaluate(network, pos)) {
++        sync_cout << "info string Error! : nnue-wasm mismatch at " << pos.sfen() << sync_endl;
++        std::abort();
++    }
++#endif
++    return score;
++#else
+     return NNUE::ComputeScore(network, pos, &stack.latest(), refreshTable);
++#endif
+ }
+ 
+ #if defined(EVAL_NNUE)
+diff --git a/source/eval/nnue/nnue_accumulator.h b/source/eval/nnue/nnue_accumulator.h
+index 65a67e0..fe09ead 100644
+--- a/source/eval/nnue/nnue_accumulator.h
++++ b/source/eval/nnue/nnue_accumulator.h
+@@ -16,6 +16,10 @@
+ #include "features/half_ka_hm2.h"
+ #include "features/index_list.h"
+ #endif
++#if defined(USE_NNUE_WASM)
++#include "features/index_list.h"
++#include "nnue_wasm/yaneuraou.h"
++#endif
+ 
+ #include <array>
+ #include <cassert>
+@@ -147,6 +151,9 @@ class AccumulatorStack {
+         // 探索の初回evaluate()では局面の差分更新ができないので、
+         // SFNN・従来NNUEとも累積値を未計算の状態へ戻す。
+         size = 1;
++#if defined(USE_NNUE_WASM)
++        wasm.reset();
++#endif
+         auto& st = latest();
+         st.computed_accumulation = false;
+         st.previous = nullptr;
+@@ -163,6 +170,9 @@ class AccumulatorStack {
+         st.computed_accumulation = false;
+         st.previous = previous;
+         st.dirtyPiece = {};
++#if defined(USE_NNUE_WASM)
++        wasm.push() = &st.dirtyPiece;
++#endif
+ #if defined(EVAL_SFNN) && defined(NNUE_SFNN_PROGRESS_BUCKETS) && NNUE_SFNN_PROGRESS_BUCKETS != 1
+         st.progressParameters = nullptr;
+ #endif
+@@ -172,11 +182,19 @@ class AccumulatorStack {
+     void pop() noexcept {
+         assert(size > 1);
+         --size;
++#if defined(USE_NNUE_WASM)
++        wasm.pop();
++#endif
+     }
+ 
+    private:
+     std::array<AccumulatorState, MaxSize> accumulators;
+     usize size = 1;
++#if defined(USE_NNUE_WASM)
++
++   public:
++    Wasm::AccumulatorStack<AccumulatorState> wasm{{accumulators.data()}};
++#endif
+ };
+ 
+ 

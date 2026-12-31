@@ -53,12 +53,9 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Install emsdk
-        run: |
-          git clone --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
-          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
-          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
-          echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - run: cargo build --locked --release --manifest-path nnue-wasm-compiler/Cargo.toml
       - name: Compare with the scalar kernels
@@ -69,3 +66,71 @@ jobs:
               tests/run.sh nnue-wasm-compiler/target/release/nnue-wasm-compiler "$spec" ${{ matrix.target }} "" --ft-weights "$weights"
             done
           done
+
+  browsers:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-emsdk
+        with:
+          version: ${{ env.EMSDK_VERSION }}
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo build --locked --release --manifest-path nnue-wasm-compiler/Cargo.toml
+      - name: Install the browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+          echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
+      - name: Compare with the scalar kernels
+        env:
+          BROWSER: ${{ matrix.browser }}
+        run: |
+          for spec in nnue-wasm-compiler/specs/*.nnue; do
+            tests/run.sh nnue-wasm-compiler/target/release/nnue-wasm-compiler "$spec" simd128 "" --ft-weights i8
+          done
+
+  yaneuraou:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { network: tsuyouraou-micro, width: 2048 }
+          - { network: tsuyouraou-mini, width: 4096 }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      NETWORK_URL: https://image.nari-note.com/engine/20261201-a572de4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-emsdk
+        with:
+          version: 3.1.43
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+      - run: cargo build --locked --release --manifest-path nnue-wasm-compiler/Cargo.toml
+      - name: Download the network
+        run: |
+          for file in nn.bin progress.bin; do
+            curl -fsSL --retry 3 --create-dirs -o "$RUNNER_TEMP/eval/$file" "$NETWORK_URL/${{ matrix.network }}/$file"
+          done
+      - name: Build with verification
+        run: |
+          integrations/yaneuraou/fetch.sh "$RUNNER_TEMP/yaneuraou"
+          mkdir "$RUNNER_TEMP/generated"
+          nnue-wasm-compiler/target/release/nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_${{ matrix.width }}_8_64.nnue \
+            --net "$RUNNER_TEMP/eval/nn.bin" --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
+          make -C "$RUNNER_TEMP/yaneuraou/source" -j"$(nproc)" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
+            YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_${{ matrix.width }}_8_64_progress8 \
+            TARGET="$RUNNER_TEMP/yaneuraou.js" EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \
+            EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -DNNUE_WASM_VERIFY -I$RUNNER_TEMP/generated -I$PWD/integrations/yaneuraou/include -I$PWD/nnue-wasm-runtime/include"
+      - run: node integrations/yaneuraou/self_play.js "$RUNNER_TEMP" "$RUNNER_TEMP/eval" 10

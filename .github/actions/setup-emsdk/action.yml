@@ -1,0 +1,15 @@
+name: Set up emsdk
+inputs:
+  version:
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        git clone --depth 1 --branch "$VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+        "$RUNNER_TEMP/emsdk/emsdk" install "$VERSION"
+        "$RUNNER_TEMP/emsdk/emsdk" activate "$VERSION"
+        echo "$RUNNER_TEMP/emsdk/upstream/emscripten" >> "$GITHUB_PATH"

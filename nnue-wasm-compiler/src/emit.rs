@@ -129,24 +129,24 @@ impl Emitter<'_> {
     }
 
     fn pack(&mut self) {
-        line!(self, 1, "static void pack(const nnue_wasm::RawNetwork& raw, Weights& w) {{");
-        line!(self, 2, "std::copy(raw.ft_biases.begin(), raw.ft_biases.end(), w.ft_biases);");
+        line!(self, 1, "// Called for every feature in order.");
+        line!(self, 1, "static void pack_feature(Weights& w, int feature, const int16_t* weights) {{");
         if self.bytes {
-            self.out += "        w.wide.clear();
-        for (int f = 0; f < kFeatures; ++f) {
-            w.wide_begin[f] = uint32_t(w.wide.size());
-            for (int u = 0; u < kWidth; ++u) {
-                const int value = raw.ft_weights[size_t(f) * kWidth + u];
-                const int low = std::clamp(value, -128, 127);
-                w.ft_weights[size_t(f) * kWidth + u] = int8_t(low);
-                if (value != low) w.wide.push_back({uint16_t(u), int16_t(value - low)});
-            }
+            self.out += "        if (feature == 0) w.wide.clear();
+        w.wide_begin[feature] = uint32_t(w.wide.size());
+        for (int u = 0; u < kWidth; ++u) {
+            const int low = std::clamp<int>(weights[u], -128, 127);
+            w.ft_weights[size_t(feature) * kWidth + u] = int8_t(low);
+            if (weights[u] != low) w.wide.push_back({uint16_t(u), int16_t(weights[u] - low)});
         }
-        w.wide_begin[kFeatures] = uint32_t(w.wide.size());
+        w.wide_begin[feature + 1] = uint32_t(w.wide.size());
 ";
         } else {
-            line!(self, 2, "std::copy(raw.ft_weights.begin(), raw.ft_weights.end(), w.ft_weights);");
+            line!(self, 2, "std::copy(weights, weights + kWidth, w.ft_weights + size_t(feature) * kWidth);");
         }
+        line!(self, 1, "}}\n");
+        line!(self, 1, "static void pack(const nnue_wasm::RawNetwork& raw, Weights& w) {{");
+        line!(self, 2, "std::copy(raw.ft_biases.begin(), raw.ft_biases.end(), w.ft_biases);");
         line!(self, 2, "for (int s = 0; s < kStacks; ++s) {{");
         for (affine, (i, l)) in self.spec.affines().enumerate() {
             line!(self, 3, "{{");
