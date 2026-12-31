@@ -19,8 +19,8 @@ const THEMES = {
   light: { surface: '#ffffff', text: '#191919', muted: '#666666', axis: '#c2c2c2', own: '#257de0', other: '#b4b4b4' },
   dark: { surface: '#191919', text: '#efefef', muted: '#9c9c9c', axis: '#474747', own: '#338ced', other: '#6a6a6a' },
 };
-const PANEL = 430;
-const LABEL = 140;
+const PANEL = 445;
+const LABEL = 158;
 const BAR = 215;
 const ROW = 26;
 const HEADER = 34;

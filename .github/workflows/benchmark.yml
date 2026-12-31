@@ -70,6 +70,7 @@ jobs:
           name: build
           path: ${{ runner.temp }}/build
       - run: node benchmarks/run.js "$RUNNER_TEMP/build/bench" "$RUNNER_TEMP/build/networks" "${{ matrix.arch }}.json"
+      - run: echo "::notice title=${{ matrix.arch }}.json::$(jq -c . "${{ matrix.arch }}.json")"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.arch }}
