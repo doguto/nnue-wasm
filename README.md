@@ -68,6 +68,14 @@ g++ -std=c++17 -I nnue-wasm-runtime/include tests/accumulator_stack.cpp -o stack
 tests/run.sh nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue relaxed [nn.bin]
 ```
 
+## 参考元
+
+次の処理は [やねうら王](https://github.com/yaneurao/YaneuraOu) と [Stockfish](https://github.com/official-stockfish/Stockfish)（いずれも GPLv3）の実装を参考にしている。
+
+- 8 ビットに収まらない特徴変換の重みの補正
+- 0 でない入力の列挙と、疎な入力の全結合
+- 祖先の局面からのアキュムレータの差分更新
+
 ## ライセンス
 
-GPL-3.0-only
+[GPL-3.0-only](LICENSE)
