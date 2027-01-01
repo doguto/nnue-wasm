@@ -26,7 +26,13 @@ pub fn emit(
     let simd = options.target != Target::Scalar;
     let bytes = simd && (ft_weights == FtWeights::I8 || (ft_weights == FtWeights::Auto && facts.byte_weights));
     let relaxed = options.target == Target::Relaxed;
-    let mut e = Emitter { spec, order, options, simd, relaxed, bytes, out: String::new(), report: String::new() };
+    let widening = match (bytes, options.cpu) {
+        (false, _) => Widening::None,
+        (true, Cpu::Arm64) => Widening::Extend,
+        (true, _) => Widening::Split,
+    };
+    let mut e =
+        Emitter { spec, order, options, simd, relaxed, bytes, widening, out: String::new(), report: String::new() };
     e.prologue(namespace);
     e.weights();
     e.pack();
@@ -42,6 +48,18 @@ pub fn emit(
     Ok(Output { header: e.out, report: e.report })
 }
 
+// How 8-bit columns of the transformer are widened to the 16 bits of the accumulator.
+#[derive(Clone, Copy, PartialEq)]
+enum Widening {
+    None,
+    // Sign-extends the halves of 16 bytes, which arm64 does as part of the addition.
+    Extend,
+    // Byte 2k belongs to unit k and has an offset of 128, byte 2k + 1 belongs to unit k + 8.
+    // The sums of the whole words and of their high bytes give both halves without a shuffle.
+    // Most x64 CPUs execute only one shuffle per cycle.
+    Split,
+}
+
 // A move changes at most three features of a perspective in most feature sets.
 const MAX_PAIRS: usize = 3;
 
@@ -52,6 +70,7 @@ struct Emitter<'a> {
     simd: bool,
     relaxed: bool,
     bytes: bool,
+    widening: Widening,
     out: String,
     report: String,
 }
@@ -147,15 +166,22 @@ impl Emitter<'_> {
         line!(self, 1, "// Called for every feature in order.");
         line!(self, 1, "static void pack_feature(Weights& w, int feature, const int16_t* weights) {{");
         if self.bytes {
-            self.out += "        if (feature == 0) w.wide.clear();
+            let store = if self.widening == Widening::Split {
+                "const int lane = u % 16, odd = lane / 8;
+            w.ft_weights[size_t(feature) * kWidth + (u - lane) + lane % 8 * 2 + odd] = int8_t(odd ? low : low + 128)"
+            } else {
+                "w.ft_weights[size_t(feature) * kWidth + u] = int8_t(low)"
+            };
+            self.out += &"        if (feature == 0) w.wide.clear();
         w.wide_begin[feature] = uint32_t(w.wide.size());
         for (int u = 0; u < kWidth; ++u) {
             const int weight = weights[unit(u)], low = std::clamp(weight, -128, 127);
-            w.ft_weights[size_t(feature) * kWidth + u] = int8_t(low);
+            STORE;
             if (weight != low) w.wide.push_back({uint16_t(u), int16_t(weight - low)});
         }
         w.wide_begin[feature + 1] = uint32_t(w.wide.size());
-";
+"
+            .replace("STORE", store);
         } else {
             line!(
                 self,
@@ -188,9 +214,20 @@ impl Emitter<'_> {
         line!(self, 1, "}}\n");
     }
 
-    fn column(&self, pointer: &str, lane: &str) -> String {
-        let load = if self.bytes { "wasm_i16x8_load8x8" } else { "wasm_v128_load" };
-        format!("{load}({pointer} + {lane})")
+    // The low and the high 8 units of 16 in a column. With Split, the sums of these still need join().
+    fn halves(&mut self, depth: usize, name: &str, column: &str) -> [String; 2] {
+        if self.widening == Widening::None {
+            return [format!("wasm_v128_load({column})"), format!("wasm_v128_load({column} + 8)")];
+        }
+        line!(self, depth, "const v128_t {name} = wasm_v128_load({column});");
+        match self.widening {
+            Widening::Split => [name.into(), format!("wasm_i16x8_shr({name}, 8)")],
+            _ => ["low", "high"].map(|half| format!("wasm_i16x8_extend_{half}_i8x16({name})")),
+        }
+    }
+
+    fn join(words: &str, high: &str) -> String {
+        format!("wasm_i16x8_sub({words}, wasm_i16x8_shl({high}, 8))")
     }
 
     fn update_simd(&mut self) {
@@ -205,13 +242,9 @@ impl Emitter<'_> {
         for pairs in 1..=MAX_PAIRS {
             let columns: String = (0..pairs).map(|p| format!(", const {ty}* r{p}, const {ty}* a{p}")).collect();
             line!(self, 1, "static void replace{pairs}(const int16_t* src, int16_t* dst{columns}) {{");
-            line!(self, 2, "for (int i = 0; i < kWidth; i += 32) {{");
-            for at in [0, 8, 16, 24].map(|lane| format!("i + {lane}")) {
-                let value = (0..pairs).fold(format!("wasm_v128_load(src + {at})"), |value, p| {
-                    let (removed, added) = (self.column(&format!("r{p}"), &at), self.column(&format!("a{p}"), &at));
-                    format!("wasm_i16x8_add(wasm_i16x8_sub({value}, {removed}), {added})")
-                });
-                line!(self, 3, "wasm_v128_store(dst + {at}, {value});");
+            line!(self, 2, "for (int i = 0; i < kWidth; i += 128) {{");
+            for at in (0..128).step_by(16) {
+                self.replace_block(pairs, at);
             }
             line!(self, 2, "}}");
             line!(self, 1, "}}\n");
@@ -237,20 +270,62 @@ impl Emitter<'_> {
         line!(self, 1, "}}\n");
     }
 
+    fn replace_block(&mut self, pairs: usize, at: usize) {
+        let split = self.widening == Widening::Split;
+        let old = [0, 8].map(|lane| format!("wasm_v128_load(src + i + {})", at + lane));
+        let mut sums = if split { [String::new(), String::new()] } else { old.clone() };
+        // With Split the offsets of an added and a removed column cancel.
+        for p in 0..pairs {
+            for (op, column) in [("add", format!("a{p}")), ("sub", format!("r{p}"))] {
+                let halves = self.halves(3, &format!("{column}_{at}"), &format!("{column} + i + {at}"));
+                for (sum, half) in sums.iter_mut().zip(halves) {
+                    *sum = if sum.is_empty() { half } else { format!("wasm_i16x8_{op}({sum}, {half})") };
+                }
+            }
+        }
+        if split {
+            let [words, high] = sums;
+            line!(self, 3, "const v128_t h{at} = {high};");
+            let low = Self::join(&words, &format!("h{at}"));
+            sums = [low, format!("h{at}")];
+            sums.iter_mut().zip(&old).for_each(|(sum, old)| *sum = format!("wasm_i16x8_add({old}, {sum})"));
+        }
+        for (lane, sum) in [0, 8].iter().zip(sums) {
+            line!(self, 3, "wasm_v128_store(dst + i + {}, {sum});", at + lane);
+        }
+    }
+
     // Keeps a part of the accumulator in registers while it goes through the lists of features.
     fn sum_columns(&mut self, from: &str, lists: &[(&str, &str, &str)], depth: usize) {
+        let split = self.widening == Widening::Split;
         line!(self, depth, "for (int i = 0; i < kWidth; i += 64) {{");
         for v in 0..8 {
-            line!(self, depth + 1, "v128_t s{v} = wasm_v128_load({from} + i + {});", 8 * v);
+            let old = format!("wasm_v128_load({from} + i + {})", 8 * v);
+            let start = if split { "wasm_i16x8_const_splat(0)" } else { &old };
+            line!(self, depth + 1, "v128_t s{v} = {start};");
         }
         for (features, size, op) in lists {
             line!(self, depth + 1, "for (int f = 0; f < {size}; ++f) {{");
             line!(self, depth + 2, "const auto* c = column(w, {features}[f]);");
-            for v in 0..8 {
-                let column = self.column("c", &format!("i + {}", 8 * v));
-                line!(self, depth + 2, "s{v} = wasm_i16x8_{op}(s{v}, {column});");
+            for v in (0..8).step_by(2) {
+                let halves = self.halves(depth + 2, &format!("c{v}"), &format!("c + i + {}", 8 * v));
+                for (s, half) in (v..).zip(halves) {
+                    line!(self, depth + 2, "s{s} = wasm_i16x8_{op}(s{s}, {half});");
+                }
             }
             line!(self, depth + 1, "}}");
+        }
+        if split {
+            let sign = |op: &str| if op == "add" { "-" } else { "+" };
+            let count: String = lists.iter().map(|(_, size, op)| format!(" {} {size}", sign(op))).collect();
+            line!(self, depth + 1, "const v128_t offset = wasm_i16x8_splat(int16_t(128 * (0{count})));");
+            for v in (0..8).step_by(2) {
+                let low = Self::join(&format!("s{v}"), &format!("s{}", v + 1));
+                line!(self, depth + 1, "s{v} = wasm_i16x8_add({low}, offset);");
+            }
+            for v in 0..8 {
+                line!(self, depth + 1, "s{v} = wasm_i16x8_add(s{v}, wasm_v128_load({from} + i + {}));", 8 * v);
+            }
         }
         for v in 0..8 {
             line!(self, depth + 1, "wasm_v128_store(dst + i + {}, s{v});", 8 * v);

@@ -101,11 +101,15 @@ int main(int argc, char** argv) {
     }
     const uint32_t removed[2] = {feature(), feature()}, added[2] = {feature(), feature()};
     volatile int64_t sink = 0;
+    // V8 does not replace a running function with its optimized code, so the loop has to be called many times.
     auto measure = [&](auto body) {
+        auto batch = [&]() __attribute__((noinline)) {
+            for (int i = 0; i < 100; ++i) body(i);
+        };
         double best = 1e30;
         for (int repeat = 0; repeat < 12; ++repeat) {
             const auto start = std::chrono::steady_clock::now();
-            for (int i = 0; i < 20000; ++i) body(i);
+            for (int i = 0; i < 200; ++i) batch();
             best = std::min(best, std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count() / 20000);
         }
         return best;
