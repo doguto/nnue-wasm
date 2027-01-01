@@ -18,6 +18,7 @@ pub struct Output {
 pub fn emit(
     spec: &Spec,
     facts: &Facts,
+    order: Option<Vec<usize>>,
     options: &Options,
     ft_weights: FtWeights,
     namespace: &str,
@@ -25,7 +26,7 @@ pub fn emit(
     let simd = options.target != Target::Scalar;
     let bytes = simd && (ft_weights == FtWeights::I8 || (ft_weights == FtWeights::Auto && facts.byte_weights));
     let relaxed = options.target == Target::Relaxed;
-    let mut e = Emitter { spec, options, simd, relaxed, bytes, out: String::new(), report: String::new() };
+    let mut e = Emitter { spec, order, options, simd, relaxed, bytes, out: String::new(), report: String::new() };
     e.prologue(namespace);
     e.weights();
     e.pack();
@@ -41,8 +42,12 @@ pub fn emit(
     Ok(Output { header: e.out, report: e.report })
 }
 
+// A move changes at most three features of a perspective in most feature sets.
+const MAX_PAIRS: usize = 3;
+
 struct Emitter<'a> {
     spec: &'a Spec,
+    order: Option<Vec<usize>>,
     options: &'a Options,
     simd: bool,
     relaxed: bool,
@@ -128,25 +133,47 @@ impl Emitter<'_> {
         line!(self, 1, "}};\n");
     }
 
+    // Both halves of the accumulator and both perspectives of the inputs use the same order.
+    fn unit(&mut self) {
+        if let Some(order) = &self.order {
+            let half = order.len();
+            line!(self, 1, "static constexpr uint16_t kOrder[{half}] = {{");
+            for row in order.chunks(16) {
+                let row: Vec<String> = row.iter().map(usize::to_string).collect();
+                line!(self, 2, "{},", row.join(", "));
+            }
+            line!(self, 1, "}};\n");
+            line!(self, 1, "// The unit of the network that is stored at this index.");
+            line!(self, 1, "static int unit(int i) {{ return i / {half} * {half} + kOrder[i % {half}]; }}\n");
+        } else {
+            line!(self, 1, "static int unit(int i) {{ return i; }}\n");
+        }
+    }
+
     fn pack(&mut self) {
+        self.unit();
         line!(self, 1, "// Called for every feature in order.");
         line!(self, 1, "static void pack_feature(Weights& w, int feature, const int16_t* weights) {{");
         if self.bytes {
             self.out += "        if (feature == 0) w.wide.clear();
         w.wide_begin[feature] = uint32_t(w.wide.size());
         for (int u = 0; u < kWidth; ++u) {
-            const int low = std::clamp<int>(weights[u], -128, 127);
+            const int weight = weights[unit(u)], low = std::clamp(weight, -128, 127);
             w.ft_weights[size_t(feature) * kWidth + u] = int8_t(low);
-            if (weights[u] != low) w.wide.push_back({uint16_t(u), int16_t(weights[u] - low)});
+            if (weight != low) w.wide.push_back({uint16_t(u), int16_t(weight - low)});
         }
         w.wide_begin[feature + 1] = uint32_t(w.wide.size());
 ";
         } else {
-            line!(self, 2, "std::copy(weights, weights + kWidth, w.ft_weights + size_t(feature) * kWidth);");
+            line!(
+                self,
+                2,
+                "for (int u = 0; u < kWidth; ++u) w.ft_weights[size_t(feature) * kWidth + u] = weights[unit(u)];"
+            );
         }
         line!(self, 1, "}}\n");
         line!(self, 1, "static void pack(const nnue_wasm::RawNetwork& raw, Weights& w) {{");
-        line!(self, 2, "std::copy(raw.ft_biases.begin(), raw.ft_biases.end(), w.ft_biases);");
+        line!(self, 2, "for (int u = 0; u < kWidth; ++u) w.ft_biases[u] = raw.ft_biases[unit(u)];");
         line!(self, 2, "for (int s = 0; s < kStacks; ++s) {{");
         for (affine, (i, l)) in self.spec.affines().enumerate() {
             line!(self, 3, "{{");
@@ -161,7 +188,7 @@ impl Emitter<'_> {
             } else {
                 format!("o * {} + i", l.inputs)
             };
-            line!(self, 6, "to.w{i}[{index}] = from.weight(o, i);");
+            line!(self, 6, "to.w{i}[{index}] = from.weight(o, {});", if affine == 0 { "unit(i)" } else { "i" });
             line!(self, 3, "}}");
         }
         line!(self, 2, "}}");
@@ -182,7 +209,7 @@ impl Emitter<'_> {
             line!(self, 3, "values[w.wide[i].unit] = int16_t(values[w.wide[i].unit] + sign * w.wide[i].residual);");
             line!(self, 1, "}}\n");
         }
-        for pairs in 1..=2 {
+        for pairs in 1..=MAX_PAIRS {
             let columns: String = (0..pairs).map(|p| format!(", const {ty}* r{p}, const {ty}* a{p}")).collect();
             line!(self, 1, "static void replace{pairs}(const int16_t* src, int16_t* dst{columns}) {{");
             line!(self, 2, "for (int i = 0; i < kWidth; i += 32) {{");
@@ -206,11 +233,15 @@ impl Emitter<'_> {
 
         self.out += "    static void update(const Weights& w, const int16_t* src, int16_t* dst,
                        const uint32_t* removed, int removed_size, const uint32_t* added, int added_size) {
-        if (removed_size == 1 && added_size == 1) {
-            replace1(src, dst, column(w, removed[0]), column(w, added[0]));
-        } else if (removed_size == 2 && added_size == 2) {
-            replace2(src, dst, column(w, removed[0]), column(w, added[0]), column(w, removed[1]), column(w, added[1]));
-        } else {
+";
+        for pairs in 1..=MAX_PAIRS {
+            let columns: String =
+                (0..pairs).map(|p| format!(", column(w, removed[{p}]), column(w, added[{p}])")).collect();
+            let start = if pairs == 1 { "" } else { "} else " };
+            line!(self, 2, "{start}if (removed_size == {pairs} && added_size == {pairs}) {{");
+            line!(self, 3, "replace{pairs}(src, dst{columns});");
+        }
+        self.out += "        } else {
             std::copy(src, src + kWidth, dst);
             for (int i = 0; i < removed_size; ++i) accumulate(dst, column(w, removed[i]), true);
             for (int i = 0; i < added_size; ++i) accumulate(dst, column(w, added[i]), false);
