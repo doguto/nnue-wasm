@@ -12,7 +12,7 @@
 
 ## ビルド
 
-emsdk 7.0.5 を使う。3.1.43 より探索が 2〜3% 速い。`$NNUE_WASM` はこのリポジトリの絶対パス。
+emsdk 7.0.5 を使う。`$NNUE_WASM` はこのリポジトリの絶対パス。
 
 ```sh
 $NNUE_WASM/integrations/yaneuraou/fetch.sh yaneuraou
