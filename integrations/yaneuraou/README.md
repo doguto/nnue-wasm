@@ -30,7 +30,7 @@ make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3
 
 `noExitRuntime` がないと、探索の途中で Emscripten のランタイムが終了し、`go` に応答しなくなる。
 
-`YANEURAOU_EDITION` は評価関数の型に合わせる（例: 水匠5 は `YANEURAOU_ENGINE_NNUE` と `halfkp_256_32_32.nnue`）。`--samples` は `ka2_*` だけで使う。
+`YANEURAOU_EDITION` は評価関数の型に合わせる（例: 水匠5 は `YANEURAOU_ENGINE_NNUE` と `halfkp_256_32_32.nnue`）。`--samples` には、同じ特徴量の `specs/*.samples` を渡す（ないものは省く）。
 
 生成するヘッダーの名前は `nnue_wasm_net.h`、名前空間は `nnue_wasm_net` にする。
 

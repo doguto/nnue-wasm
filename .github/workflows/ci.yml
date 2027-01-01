@@ -159,7 +159,8 @@ jobs:
       - name: Build with verification
         run: |
           mkdir "$RUNNER_TEMP/generated"
-          samples=(); case ${{ matrix.spec }} in ka2_*) samples=(--samples nnue-wasm-compiler/specs/ka2.samples) ;; esac
+          spec="${{ matrix.spec }}"; file="nnue-wasm-compiler/specs/${spec%%_*}.samples"
+          samples=(); if [ -f "$file" ]; then samples=(--samples "$file"); fi
           nnue-wasm-compiler/target/release/nnue-wasm-compiler nnue-wasm-compiler/specs/${{ matrix.spec }}.nnue \
             --net "$RUNNER_TEMP/eval/nn.bin" "${samples[@]}" \
             --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
