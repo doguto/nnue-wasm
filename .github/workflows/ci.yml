@@ -138,7 +138,7 @@ jobs:
           node-version: 24
       - uses: ./.github/actions/setup-emsdk
         with:
-          version: 3.1.43
+          version: ${{ env.EMSDK_VERSION }}
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - run: cargo build --locked --release --manifest-path nnue-wasm-compiler/Cargo.toml
       - run: integrations/yaneuraou/fetch.sh "$RUNNER_TEMP/yaneuraou"
@@ -166,5 +166,6 @@ jobs:
           make -C "$RUNNER_TEMP/yaneuraou/source" -j"$(nproc)" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
             YANEURAOU_EDITION=YANEURAOU_ENGINE_${{ matrix.edition }} \
             TARGET="$RUNNER_TEMP/yaneuraou.js" EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \
-            EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -DNNUE_WASM_VERIFY -I$RUNNER_TEMP/generated -I$PWD/integrations/yaneuraou/include -I$PWD/nnue-wasm-runtime/include"
+            EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -DNNUE_WASM_VERIFY -I$RUNNER_TEMP/generated -I$PWD/integrations/yaneuraou/include -I$PWD/nnue-wasm-runtime/include" \
+            EXTRA_LDFLAGS="-sINCOMING_MODULE_JS_API=print,printErr,postRun,wasmBinary,locateFile,mainScriptUrlOrBlob,noExitRuntime"
       - run: node --max-old-space-size=6144 integrations/yaneuraou/self_play.js "$RUNNER_TEMP" "$RUNNER_TEMP/eval" 10

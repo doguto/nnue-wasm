@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh <networks dir> <output dir>
-# Builds every implementation. EMSDK and EMSDK_YANEURAOU are the directories of emsdk 7.0.5 and 3.1.43.
+# Builds every implementation. EMSDK is the directory of emsdk 7.0.5.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
@@ -58,12 +58,9 @@ done
 
 # build_yaneuraou <evaluate|search> <variant> <network> <width>
 build_yaneuraou() {
-  local name="$1-$2-$3" emsdk="$EMSDK_YANEURAOU" flags link=""
-  # emsdk 7.0.5 makes YaneuraOu faster, but its search does not work there.
-  if [ "$1" = evaluate ]; then
-    emsdk="$EMSDK"
-    link="-sINCOMING_MODULE_JS_API=print,printErr,postRun,wasmBinary,locateFile,mainScriptUrlOrBlob"
-  fi
+  local name="$1-$2-$3" flags
+  # YaneuraOu links with STRICT, which ignores these. Without noExitRuntime the runtime exits before the search ends.
+  local link="-sINCOMING_MODULE_JS_API=print,printErr,postRun,wasmBinary,locateFile,mainScriptUrlOrBlob,noExitRuntime"
   # The options that YaneuraOu recommends for speed. They are off by default.
   flags="-DUSE_LAZY_EVALUATE=4 -DUSE_FINNY_TABLES -DUSE_FINNY_RESET"
   case "$2" in
@@ -73,7 +70,7 @@ build_yaneuraou() {
     *-relaxed) flags="$flags -mrelaxed-simd" ;;
   esac
   mkdir -p "$out/$name" "$work/objects/$name"
-  if ! PATH="$emsdk/upstream/emscripten:$PATH" make -C "$yaneuraou/source" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
+  if ! PATH="$EMSDK/upstream/emscripten:$PATH" make -C "$yaneuraou/source" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
     YANEURAOU_EDITION="YANEURAOU_ENGINE_SFNN_ka2_$4_8_64_progress8" OBJDIR="$work/objects/$name" TARGET="$out/$name/yaneuraou.js" \
     EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 EXTRA_CPPFLAGS="$flags" EXTRA_LDFLAGS="$link" > "$work/$name.log" 2>&1; then
     tail -n 30 "$work/$name.log" >&2
@@ -81,7 +78,7 @@ build_yaneuraou() {
   fi
 }
 export -f build_yaneuraou
-export EMSDK EMSDK_YANEURAOU out work root yaneuraou
+export EMSDK out work root yaneuraou
 
 # The parallel builds share these headers.
 for width in 2048 4096; do

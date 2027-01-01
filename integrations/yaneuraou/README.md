@@ -12,7 +12,7 @@
 
 ## ビルド
 
-emsdk 3.1.43 を使う。`$NNUE_WASM` はこのリポジトリの絶対パス。
+emsdk 7.0.5 を使う。3.1.43 より探索が 2〜3% 速い。`$NNUE_WASM` はこのリポジトリの絶対パス。
 
 ```sh
 $NNUE_WASM/integrations/yaneuraou/fetch.sh yaneuraou
@@ -24,8 +24,11 @@ nnue-wasm-compiler $NNUE_WASM/nnue-wasm-compiler/specs/ka2_2048_8_64.nnue --net 
 make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
     YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_2048_8_64_progress8 \
     TARGET=$PWD/yaneuraou.js EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \
-    EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -I$PWD/generated -I$NNUE_WASM/integrations/yaneuraou/include -I$NNUE_WASM/nnue-wasm-runtime/include"
+    EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -I$PWD/generated -I$NNUE_WASM/integrations/yaneuraou/include -I$NNUE_WASM/nnue-wasm-runtime/include" \
+    EXTRA_LDFLAGS="-sINCOMING_MODULE_JS_API=print,printErr,postRun,wasmBinary,locateFile,mainScriptUrlOrBlob,noExitRuntime"
 ```
+
+`noExitRuntime` がないと、探索の途中で Emscripten のランタイムが終了し、`go` に応答しなくなる。
 
 `YANEURAOU_EDITION` は評価関数の型に合わせる（例: 水匠5 は `YANEURAOU_ENGINE_NNUE` と `halfkp_256_32_32.nnue`）。`--samples` は `ka2_*` だけで使う。
 
