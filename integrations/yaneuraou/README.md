@@ -19,7 +19,7 @@ $NNUE_WASM/integrations/yaneuraou/fetch.sh yaneuraou
 
 mkdir generated
 nnue-wasm-compiler $NNUE_WASM/nnue-wasm-compiler/specs/ka2_2048_8_64.nnue --net eval/nn.bin \
-    --target simd128 --namespace nnue_wasm_net -o generated/nnue_wasm_net.h
+    --samples $NNUE_WASM/nnue-wasm-compiler/specs/ka2.samples --target simd128 --namespace nnue_wasm_net -o generated/nnue_wasm_net.h
 
 make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
     YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_2048_8_64_progress8 \

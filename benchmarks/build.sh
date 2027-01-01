@@ -51,8 +51,8 @@ for network in micro:2048 mini:4096; do
   for target in simd128 relaxed; do
     mkdir -p "$work/generated/${network%:*}-$target"
     "$root/nnue-wasm-compiler/target/release/nnue-wasm-compiler" "$root/nnue-wasm-compiler/specs/ka2_${network#*:}_8_64.nnue" \
-      --net "$networks/${network%:*}/nn.bin" --target "$target" --namespace nnue_wasm_net \
-      -o "$work/generated/${network%:*}-$target/nnue_wasm_net.h" > /dev/null
+      --net "$networks/${network%:*}/nn.bin" --samples "$root/nnue-wasm-compiler/specs/ka2.samples" \
+      --target "$target" --namespace nnue_wasm_net -o "$work/generated/${network%:*}-$target/nnue_wasm_net.h" > /dev/null
   done
 done
 

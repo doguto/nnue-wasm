@@ -37,8 +37,11 @@ Generate the header:
 
 ```sh
 nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
-    --net nn.bin --target simd128 --namespace net -o net.h
+    --net nn.bin --samples nnue-wasm-compiler/specs/ka2.samples \
+    --target simd128 --namespace net -o net.h
 ```
+
+`--samples` is optional. Given the features of some positions, it reorders the units so that more zero inputs are skipped. The evaluation does not change.
 
 | `--target` | Requires |
 | --- | --- |

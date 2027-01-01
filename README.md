@@ -37,8 +37,11 @@ affine 1
 
 ```sh
 nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
-    --net nn.bin --target simd128 --namespace net -o net.h
+    --net nn.bin --samples nnue-wasm-compiler/specs/ka2.samples \
+    --target simd128 --namespace net -o net.h
 ```
+
+`--samples` は任意。局面の特徴番号を渡すと、評価値を変えずに 0 の入力をまとめて飛ばせる並びにする。
 
 | `--target` | 必要な環境 |
 | --- | --- |
