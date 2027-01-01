@@ -1,0 +1,10 @@
+network halfkp_768_16_64
+features 125388 active 38
+transformer 768
+clip shift 0
+stacks 1
+affine 16
+clip shift 6
+affine 64
+clip shift 6
+affine 1

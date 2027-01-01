@@ -69,6 +69,27 @@ stack.pop();
 
 Keep one `AccumulatorStack` per search thread. `Weights` is read-only and can be shared.
 
+## Supported networks
+
+| Description | Networks |
+| --- | --- |
+| `halfkp_256_32_32` | Suisho 5, Háo, Haojian, COCO, tanuki- (WCSC29 to Denryu-sen 3) |
+| `halfkp_512_8_64` | Shinden 3, Suisho 10 |
+| `halfkp_512_8_96` | tanuki- WCSC35 |
+| `halfkp_768_16_64` | AobaNNUE, Suisho 10 beta |
+| `halfkp_1024_8_32` | Lí, tanuki- WCSC32 |
+| `halfkp_1024_8_64` | Suisho 11 alpha, tanuki- WCSC34 |
+| `halfkpvm_256_32_32` | tanuki- Denryu-sen 2 |
+| `halfkpe9_256_32_32` | HalfKPE9 (tttak), BURNING BRIDGES |
+| `kp_256_32_32` | Uonuma-san YaneuraOu, SuishoPetite |
+| `halfka2_1024_8_64` | Tsuyouraou 11 |
+| `ka2_2048_8_64`, `ka2_4096_8_64` | Tsuyouraou 11 micro, mini |
+| `halfka2_1024_7_64` | Suisho 11, Suisho 11 Plus |
+| `halfkahm2_1536_15_32` | Suisho 11 beta |
+| `halfk*_512_8_64*` | The samples of tatara |
+
+Other sizes work with a description of their own.
+
 ## Speed
 
 Compared with other Wasm implementations running the same networks (Tsuyouraou 11 mini / micro, width 4096 / 2048). GitHub Actions x64 and arm64, Node.js 24, 1 thread, median. See [`benchmarks/`](benchmarks/) for the conditions and how to reproduce (Japanese).

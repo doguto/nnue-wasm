@@ -3,7 +3,6 @@
 #include <istream>
 #include <memory>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 #include "nnue_wasm/accumulator_stack.h"
@@ -14,43 +13,75 @@ namespace YaneuraOu::Eval::NNUE::Wasm {
 
 using Net = nnue_wasm_net::Net;
 
+// Concatenates the feature sets of the engine: the indices of each set follow those of the sets after it.
+template<typename FeatureSet>
+struct Concatenated;
+
+template<>
+struct Concatenated<Features::FeatureSet<>> {
+    static constexpr int kSize = 0;
+    static bool needs_refresh(const DirtyPiece&, Color) { return false; }
+    template<typename List>
+    static void active(const Position&, Color, List&) {}
+    template<typename List>
+    static void changed(const Position&, Color, List&, List&, const DirtyPiece&) {}
+};
+
+template<typename Head, typename... Rest>
+struct Concatenated<Features::FeatureSet<Head, Rest...>> {
+    using Tail = Concatenated<Features::FeatureSet<Rest...>>;
+    static constexpr int kSize = int(Head::Dimensions) + Tail::kSize;
+
+    static bool needs_refresh(const DirtyPiece& change, Color perspective) {
+        using Features::TriggerEvent;
+        constexpr TriggerEvent trigger = Head::kRefreshTrigger;
+        if (change.count() == 0) return false;
+        // These indices depend on the attacks on every square, which the change does not describe.
+        if constexpr (kUseHalfKPE9) return true;
+        return trigger == TriggerEvent::kAnyPieceMoved || (trigger == TriggerEvent::kAnyKingMoved && change.king_moved())
+            || (trigger == TriggerEvent::kFriendKingMoved && change.pc == make_piece(perspective, KING))
+            || (trigger == TriggerEvent::kEnemyKingMoved && change.pc == make_piece(~perspective, KING))
+            || Tail::needs_refresh(change, perspective);
+    }
+
+    template<typename List>
+    static void active(const Position& pos, Color perspective, List& out) {
+        Features::IndexList indices;
+        Head::append_active_indices(pos, perspective, &indices);
+        for (auto index : indices) out.push(int(index) + Tail::kSize);
+        Tail::active(pos, perspective, out);
+    }
+
+    template<typename List>
+    static void changed(const Position& pos, Color perspective, List& removed, List& added, const DirtyPiece& change) {
+        Features::IndexList from, to;
+        Head::append_changed_indices(pos, perspective, &from, &to, change);
+        for (auto index : from) removed.push(int(index) + Tail::kSize);
+        for (auto index : to) added.push(int(index) + Tail::kSize);
+        Tail::changed(pos, perspective, removed, added, change);
+    }
+};
+
 struct InputFeatures {
-    using King = Features::K;
-    using Pieces = Features::A2;
-    static_assert(std::is_same_v<RawFeatures, Features::FeatureSet<King, Pieces>>);
-    static_assert(RawFeatures::Dimensions == Net::kFeatures && kTransformedFeatureDimensions == Net::kWidth
-                  && LayerStacks == Net::kStacks);
+    using Indices = Concatenated<RawFeatures>;
+    static_assert(Indices::kSize == Net::kFeatures && kTransformedFeatureDimensions == Net::kWidth
+                  && kLayerStacks == Net::kStacks);
 
     using Position = YaneuraOu::Position;
     using Change = const DirtyPiece*;
     static constexpr int kMaxActive = RawFeatures::MaxActiveDimensions;
     static constexpr int kMaxChanged = 4;
 
-    static bool needs_refresh(Change, int) { return false; }
+    static bool needs_refresh(Change change, int perspective) { return Indices::needs_refresh(*change, Color(perspective)); }
 
     template<typename List>
     static void active(const Position& pos, int perspective, List& out) {
-        Features::IndexList kings, pieces;
-        King::append_active_indices(pos, Color(perspective), &kings);
-        Pieces::append_active_indices(pos, Color(perspective), &pieces);
-        append(kings, pieces, out);
+        Indices::active(pos, Color(perspective), out);
     }
 
     template<typename List>
     static void changed(const Position& pos, Change change, int perspective, List& removed, List& added) {
-        if (change->count() == 0) return;
-        Features::IndexList kings[2], pieces[2];
-        King::append_changed_indices(pos, Color(perspective), &kings[0], &kings[1], *change);
-        Pieces::append_changed_indices(pos, Color(perspective), &pieces[0], &pieces[1], *change);
-        append(kings[0], pieces[0], removed);
-        append(kings[1], pieces[1], added);
-    }
-
-   private:
-    template<typename List>
-    static void append(const Features::IndexList& kings, const Features::IndexList& pieces, List& out) {
-        for (auto index : pieces) out.push(int(index));
-        for (auto index : kings) out.push(int(index + Pieces::Dimensions));
+        if (change->count() != 0) Indices::changed(pos, Color(perspective), removed, added, *change);
     }
 };
 

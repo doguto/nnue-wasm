@@ -26,6 +26,7 @@ async function main() {
   });
   engine.FS.mkdir('/eval');
   for (const file of ['nn.bin', 'progress.bin']) {
+    if (!fs.existsSync(path.resolve(evalDir, file))) continue;
     engine.FS.writeFile(`/eval/${file}`, fs.readFileSync(path.resolve(evalDir, file)));
   }
 

@@ -55,6 +55,7 @@ fn activity(spec: &Spec, net: &Network, samples: &[Vec<usize>]) -> Vec<Bits> {
                     (values[k].clamp(0, clamp) * values[k + half].clamp(0, clamp)) >> shift > 0
                 }
                 LayerKind::Clip { shift } => values[k] >> shift > 0,
+                LayerKind::FirstSqrClip { clamp, shift } => values[k].clamp(0, clamp).pow(2) >> shift > 0,
                 _ => unreachable!("rejected by the parser"),
             };
             bits[s / 64] |= (active as u64) << (s % 64);

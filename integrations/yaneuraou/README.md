@@ -1,6 +1,6 @@
 # やねうら王への組み込み
 
-[やねうら王](https://github.com/yaneurao/YaneuraOu) の Wasm 版の評価関数を nnue-wasm で動かす。対象は特徴量が K+A2 の SFNN（`SFNN_ka2_*`）。
+[やねうら王](https://github.com/yaneurao/YaneuraOu) の Wasm 版の評価関数を nnue-wasm で動かす。対象は標準 NNUE と SFNN。`SFNNv20_*` と共通・分割層（`c*_s*x*`）の SFNN には対応しない。
 
 | ファイル | 内容 |
 | --- | --- |
@@ -26,6 +26,8 @@ make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3
     TARGET=$PWD/yaneuraou.js EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \
     EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -I$PWD/generated -I$NNUE_WASM/integrations/yaneuraou/include -I$NNUE_WASM/nnue-wasm-runtime/include"
 ```
+
+`YANEURAOU_EDITION` は評価関数の型に合わせる（例: 水匠5 は `YANEURAOU_ENGINE_NNUE` と `halfkp_256_32_32.nnue`）。`--samples` は `ka2_*` だけで使う。
 
 生成するヘッダーの名前は `nnue_wasm_net.h`、名前空間は `nnue_wasm_net` にする。
 

@@ -71,6 +71,27 @@ stack.pop();
 
 やねうら王への組み込みは [`integrations/yaneuraou/`](integrations/yaneuraou/) にある。
 
+## 対応する評価関数
+
+| 定義 | 評価関数 |
+| --- | --- |
+| `halfkp_256_32_32` | 水匠5、Háo、Haojian、COCO、tanuki-（WCSC29〜電竜戦3） |
+| `halfkp_512_8_64` | 振電3、水匠10 |
+| `halfkp_512_8_96` | tanuki- WCSC35 |
+| `halfkp_768_16_64` | AobaNNUE、水匠10beta |
+| `halfkp_1024_8_32` | Lí、tanuki- WCSC32 |
+| `halfkp_1024_8_64` | 水匠11α、tanuki- WCSC34 |
+| `halfkpvm_256_32_32` | tanuki- 電竜戦2 |
+| `halfkpe9_256_32_32` | HalfKPE9（tttak）、BURNING BRIDGES |
+| `kp_256_32_32` | 魚沼産やねうら王、SuishoPetite |
+| `halfka2_1024_8_64` | つようら王11 |
+| `ka2_2048_8_64`、`ka2_4096_8_64` | つようら王11micro、mini |
+| `halfka2_1024_7_64` | 水匠11、水匠11Plus |
+| `halfkahm2_1536_15_32` | 水匠11β |
+| `halfk*_512_8_64*` | tatara のサンプル |
+
+これ以外の大きさは、定義を書けば使える。
+
 ## 速度
 
 同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64 と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。

@@ -69,7 +69,7 @@ fn run() -> Result<(), String> {
         Some(path) => {
             let data = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
             let network = Network::parse(&data, &spec).map_err(|e| format!("{path}: {e}"))?;
-            let facts = analysis::analyze(&spec, &network)?;
+            let facts = analysis::analyze(&spec, &network);
             eprintln!("accumulator: |x| <= {}", facts.accumulator_bound);
             eprintln!("weights outside 8 bits: {} of {}", facts.wide_weights, network.ft_weights.len());
             let order = match &samples_path {

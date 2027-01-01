@@ -17,6 +17,7 @@ pub enum Inst {
     MaxS16(Value, Value),
     MaxS8(Value, Value),
     Add8(Value, Value),
+    Add16(Value, Value),
     Mul16(Value, Value),
     ShrU16(Value, u32),
     ShrS16(Value, u32),
@@ -74,8 +75,8 @@ impl Inst {
             OddBytes(..) => (6, 1),
             // One instruction on x64, but measured to be slower than that.
             RelaxedDot16(..) => (2, 3),
-            MinS16(..) | MaxS16(..) | MaxS8(..) | Add8(..) | Mul16(..) | ShrU16(..) | ShrS16(..) | Shl16(..)
-            | ShrU32(..) | And(..) | AndNot(..) | Or(..) => (1, 1),
+            MinS16(..) | MaxS16(..) | MaxS8(..) | Add8(..) | Add16(..) | Mul16(..) | ShrU16(..) | ShrS16(..)
+            | Shl16(..) | ShrU32(..) | And(..) | AndNot(..) | Or(..) => (1, 1),
         };
         match cpu {
             Cpu::Both => x64 + arm64,
@@ -124,6 +125,7 @@ impl Inst {
             MaxS16(x, y) => words(x, y, &|a, b| a.max(b)),
             MaxS8(x, y) => bytes(x, y, &|a, b| (a as i8).max(b as i8) as u8),
             Add8(x, y) => bytes(x, y, &|a, b| a.wrapping_add(b)),
+            Add16(x, y) => words(x, y, &|a, b| a.wrapping_add(b)),
             Mul16(x, y) => words(x, y, &|a, b| a.wrapping_mul(b)),
             ShrU16(x, n) => make_u16(|i| u16s(v(x))[i] >> n),
             ShrS16(x, n) => make_i16(|i| i16s(v(x))[i] >> n),
@@ -165,6 +167,7 @@ impl Inst {
             MaxS16(x, y) => call("i16x8_max", x, y),
             MaxS8(x, y) => call("i8x16_max", x, y),
             Add8(x, y) => call("i8x16_add", x, y),
+            Add16(x, y) => call("i16x8_add", x, y),
             Mul16(x, y) => call("i16x8_mul", x, y),
             ShrU16(x, n) => shift("u16x8_shr", x, n),
             ShrS16(x, n) => shift("i16x8_shr", x, n),

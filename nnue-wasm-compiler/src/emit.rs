@@ -111,7 +111,7 @@ impl Emitter<'_> {
         line!(self, 1, "struct Stack {{");
         for (i, l) in self.spec.affines() {
             line!(self, 2, "alignas(16) int32_t b{i}[{}];", if l.outputs == 1 { 4 } else { l.outputs });
-            line!(self, 2, "alignas(16) int8_t w{i}[{}];", l.inputs * l.outputs);
+            line!(self, 2, "alignas(16) int8_t w{i}[{}];", l.inputs.next_multiple_of(16) * l.outputs);
         }
         line!(self, 1, "}};\n");
         line!(self, 1, "struct Weights {{");
@@ -172,6 +172,7 @@ impl Emitter<'_> {
             line!(self, 4, "const auto& from = raw.stacks[s][{affine}];");
             line!(self, 4, "auto& to = w.stacks[s];");
             line!(self, 4, "std::fill(std::begin(to.b{i}), std::end(to.b{i}), 0);");
+            line!(self, 4, "std::fill(std::begin(to.w{i}), std::end(to.w{i}), 0);");
             line!(self, 4, "std::copy(from.biases.begin(), from.biases.end(), to.b{i});");
             line!(self, 4, "for (int o = 0; o < {}; ++o)", l.outputs);
             line!(self, 5, "for (int i = 0; i < {}; ++i)", l.inputs);
@@ -215,14 +216,6 @@ impl Emitter<'_> {
             line!(self, 2, "}}");
             line!(self, 1, "}}\n");
         }
-        let load = self.column("c", "i");
-        line!(self, 1, "static void accumulate(int16_t* values, const {ty}* c, bool subtract) {{");
-        for (condition, op) in [("if (subtract)", "sub"), ("else", "add")] {
-            line!(self, 2, "{condition}");
-            line!(self, 3, "for (int i = 0; i < kWidth; i += 8) wasm_v128_store(values + i, wasm_i16x8_{op}(wasm_v128_load(values + i), {load}));");
-        }
-        line!(self, 1, "}}\n");
-
         self.out += "    static void update(const Weights& w, const int16_t* src, int16_t* dst,
                        const uint32_t* removed, int removed_size, const uint32_t* added, int added_size) {
 ";
@@ -234,11 +227,9 @@ impl Emitter<'_> {
             line!(self, 3, "replace{pairs}(src, dst{columns});");
         }
         self.out += "        } else {
-            std::copy(src, src + kWidth, dst);
-            for (int i = 0; i < removed_size; ++i) accumulate(dst, column(w, removed[i]), true);
-            for (int i = 0; i < added_size; ++i) accumulate(dst, column(w, added[i]), false);
-        }
 ";
+        self.sum_columns("src", &[("removed", "removed_size", "sub"), ("added", "added_size", "add")], 3);
+        line!(self, 2, "}}");
         if self.bytes {
             line!(self, 2, "for (int i = 0; i < removed_size; ++i) correct(w, dst, removed[i], -1);");
             line!(self, 2, "for (int i = 0; i < added_size; ++i) correct(w, dst, added[i], 1);");
@@ -246,22 +237,30 @@ impl Emitter<'_> {
         line!(self, 1, "}}\n");
     }
 
+    // Keeps a part of the accumulator in registers while it goes through the lists of features.
+    fn sum_columns(&mut self, from: &str, lists: &[(&str, &str, &str)], depth: usize) {
+        line!(self, depth, "for (int i = 0; i < kWidth; i += 64) {{");
+        for v in 0..8 {
+            line!(self, depth + 1, "v128_t s{v} = wasm_v128_load({from} + i + {});", 8 * v);
+        }
+        for (features, size, op) in lists {
+            line!(self, depth + 1, "for (int f = 0; f < {size}; ++f) {{");
+            line!(self, depth + 2, "const auto* c = column(w, {features}[f]);");
+            for v in 0..8 {
+                let column = self.column("c", &format!("i + {}", 8 * v));
+                line!(self, depth + 2, "s{v} = wasm_i16x8_{op}(s{v}, {column});");
+            }
+            line!(self, depth + 1, "}}");
+        }
+        for v in 0..8 {
+            line!(self, depth + 1, "wasm_v128_store(dst + i + {}, s{v});", 8 * v);
+        }
+        line!(self, depth, "}}");
+    }
+
     fn refresh_simd(&mut self) {
         line!(self, 1, "static void refresh(const Weights& w, int16_t* dst, const uint32_t* active, int size) {{");
-        line!(self, 2, "for (int i = 0; i < kWidth; i += 64) {{");
-        for v in 0..8 {
-            line!(self, 3, "v128_t s{v} = wasm_v128_load(w.ft_biases + i + {});", 8 * v);
-        }
-        line!(self, 3, "for (int f = 0; f < size; ++f) {{");
-        line!(self, 4, "const auto* c = column(w, active[f]);");
-        for v in 0..8 {
-            line!(self, 4, "s{v} = wasm_i16x8_add(s{v}, {});", self.column("c", &format!("i + {}", 8 * v)));
-        }
-        line!(self, 3, "}}");
-        for v in 0..8 {
-            line!(self, 3, "wasm_v128_store(dst + i + {}, s{v});", 8 * v);
-        }
-        line!(self, 2, "}}");
+        self.sum_columns("w.ft_biases", &[("active", "size", "add")], 2);
         if self.bytes {
             line!(self, 2, "for (int f = 0; f < size; ++f) correct(w, dst, active[f], 1);");
         }
@@ -284,6 +283,9 @@ impl Emitter<'_> {
                 ("pairwise_mul", select::pairwise_mul(clamp, shift, self.options)?, 2)
             }
             LayerKind::Clip { shift } => ("clip", select::clip16(shift, self.options)?, 1),
+            LayerKind::FirstSqrClip { clamp, shift } => {
+                ("sqr_clip", select::sqr_clip16(clamp, shift, self.options)?, 1)
+            }
             _ => unreachable!("rejected by the parser"),
         };
         self.describe(what, &selection);
@@ -332,12 +334,17 @@ impl Emitter<'_> {
             let bytes = self.activate(&spec.layers[i], &values, i)?;
             let affine = &spec.layers[i + 1];
             values = if affine.outputs == 1 {
-                vec![self.final_affine(affine, &bytes, i + 1)]
+                vec![self.final_affine(&bytes, i + 1)]
             } else {
                 self.dense_affine(affine, &bytes, i + 1)
             };
         }
-        line!(self, 2, "return {};", values[0]);
+        let score = if spec.has_shortcut() {
+            format!("{} + wasm_i32x4_extract_lane(l1_{}, 3)", values[0], sparse.outputs / 4 - 1)
+        } else {
+            values[0].clone()
+        };
+        line!(self, 2, "return {score};");
         line!(self, 1, "}}");
         Ok(())
     }
@@ -359,6 +366,14 @@ impl Emitter<'_> {
                     "wasm_i32x4_relaxed_dot_i8x16_i7x16_add(wasm_v128_load({weights} + {}), {input}, {acc})",
                     16 * v
                 )
+            };
+            return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
+        }
+        // x64 multiplies and adds pairs of words in one instruction. On arm64 the 8-bit products need fewer.
+        if self.options.cpu == Cpu::X64 {
+            let dot = |acc: String, (weights, input): &(String, String)| {
+                let weights = format!("wasm_i16x8_load8x8({weights} + {})", 8 * v);
+                format!("wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8({weights}, wasm_i16x8_extend_low_i8x16({input})))")
             };
             return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
         }
@@ -426,6 +441,7 @@ impl Emitter<'_> {
     fn activate(&mut self, l: &Layer, inputs: &[String], index: usize) -> Result<Vec<String>, String> {
         let kernels = match l.kind {
             LayerKind::Clip { shift } => vec![("t", select::clip32(shift, self.options)?)],
+            LayerKind::SqrClip { shift } => vec![("q", select::sqr_clip32(shift, self.options)?)],
             LayerKind::SqrConcatClip { shift } => {
                 vec![("q", select::sqr32(shift, self.options)?), ("t", select::clip32(shift, self.options)?)]
             }
@@ -437,20 +453,57 @@ impl Emitter<'_> {
                 words.push(selection.best.print(arguments, &format!("{tag}{index}_{}_", 2 * pair), 2, &mut self.out));
             }
         }
-        Ok(words
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .enumerate()
-            .map(|(v, pair)| {
-                line!(self, 2, "const v128_t l{index}_{v} = wasm_i8x16_narrow_i16x8({}, {});", pair[0], pair[1]);
-                format!("l{index}_{v}")
+        let zero = "wasm_i32x4_const_splat(0)".to_string();
+        let mut bytes = Vec::new();
+        for (v, pair) in words.chunks(2).enumerate() {
+            line!(
+                self,
+                2,
+                "const v128_t l{index}_{v} = wasm_i8x16_narrow_i16x8({}, {});",
+                pair[0],
+                pair.get(1).unwrap_or(&zero)
+            );
+            bytes.push(format!("l{index}_{v}"));
+        }
+        let computed = 4 * inputs.len();
+        if l.inputs == computed {
+            return Ok(bytes);
+        }
+
+        // Closes the gaps that the output of the shortcut leaves.
+        bytes.push(zero);
+        let position = |i: usize| match i {
+            i if i < l.outputs => i / l.inputs * computed + i % l.inputs,
+            _ => 16 * (bytes.len() - 1),
+        };
+        Ok((0..l.outputs.div_ceil(16))
+            .map(|v| {
+                let from: Vec<usize> = (16 * v..16 * v + 16).map(position).collect();
+                let a = from[0] / 16;
+                let b = from.iter().map(|i| i / 16).find(|source| *source != a).unwrap_or(a);
+                let lanes: Vec<String> = from
+                    .iter()
+                    .map(|i| {
+                        assert!(i / 16 == a || i / 16 == b, "a shuffle has two sources");
+                        (i % 16 + if i / 16 == a { 0 } else { 16 }).to_string()
+                    })
+                    .collect();
+                let name = format!("c{index}_{v}");
+                line!(
+                    self,
+                    2,
+                    "const v128_t {name} = wasm_i8x16_shuffle({}, {}, {});",
+                    bytes[a],
+                    bytes[b],
+                    lanes.join(", ")
+                );
+                name
             })
             .collect())
     }
 
     fn dense_affine(&mut self, l: &Layer, inputs: &[String], id: usize) -> Vec<String> {
-        let blocks = l.inputs / 4;
+        let blocks = l.inputs.div_ceil(4);
         for b in 0..blocks {
             let (v, k) = (&inputs[b / 4], b % 4);
             line!(self, 2, "const v128_t x{id}_{b} = wasm_i32x4_shuffle({v}, {v}, {k}, {k}, {k}, {k});");
@@ -488,10 +541,10 @@ impl Emitter<'_> {
             .collect()
     }
 
-    fn final_affine(&mut self, l: &Layer, inputs: &[String], id: usize) -> String {
+    fn final_affine(&mut self, inputs: &[String], id: usize) -> String {
         let acc = format!("p{id}");
         line!(self, 2, "v128_t {acc} = wasm_v128_load(s.b{id});");
-        for (v, input) in inputs.iter().enumerate().take(l.inputs / 16) {
+        for (v, input) in inputs.iter().enumerate() {
             let weights = format!("s.w{id} + {}", 16 * v);
             if self.relaxed {
                 line!(self, 2, "{}", self.accumulate_blocks(&acc, 0, &[(weights, input.clone())]));
@@ -544,6 +597,10 @@ impl Emitter<'_> {
                 "v0[side * {half} + i] = std::clamp<int>(a[i], 0, {clamp}) * std::clamp<int>(a[i + {half}], 0, {clamp}) >> {shift};"
             ),
             LayerKind::Clip { shift } => line!(self, 4, "v0[side * {half} + i] = std::clamp(a[i] >> {shift}, 0, 127);"),
+            LayerKind::FirstSqrClip { clamp, shift } => line!(
+                self, 4,
+                "v0[side * {half} + i] = std::clamp<int>(a[i], 0, {clamp}) * std::clamp<int>(a[i], 0, {clamp}) >> {shift};"
+            ),
             _ => unreachable!("rejected by the parser"),
         }
         line!(self, 2, "}}");
@@ -551,7 +608,7 @@ impl Emitter<'_> {
             let (previous, inputs) = (id - 1, l.inputs);
             line!(self, 2, "int32_t v{id}[{}];", l.outputs);
             match l.kind {
-                LayerKind::Affine => {
+                LayerKind::Affine { .. } => {
                     line!(self, 2, "for (int o = 0; o < {}; ++o) {{", l.outputs);
                     line!(self, 3, "v{id}[o] = s.b{id}[o];");
                     line!(
@@ -574,11 +631,20 @@ impl Emitter<'_> {
                     line!(self, 2, "for (int i = 0; i < {inputs}; ++i) {{");
                     line!(self, 3, "v{id}[i] = std::clamp(v{previous}[i] >> {shift}, 0, 127);");
                 }
-                LayerKind::PairwiseMul { .. } => unreachable!("rejected by the parser"),
+                LayerKind::SqrClip { shift } => {
+                    line!(self, 2, "for (int i = 0; i < {inputs}; ++i) {{");
+                    line!(self, 3, "const int32_t x = std::clamp(v{previous}[i] >> {shift}, 0, 127);");
+                    line!(self, 3, "v{id}[i] = x * x / 127;");
+                }
+                LayerKind::PairwiseMul { .. } | LayerKind::FirstSqrClip { .. } => {
+                    unreachable!("rejected by the parser")
+                }
             }
             line!(self, 2, "}}");
         }
-        line!(self, 2, "return v{}[0];", self.spec.layers.len() - 1);
+        let shortcut =
+            if self.spec.has_shortcut() { format!(" + v1[{}]", self.spec.layers[1].outputs - 1) } else { "".into() };
+        line!(self, 2, "return v{}[0]{shortcut};", self.spec.layers.len() - 1);
         line!(self, 1, "}}");
     }
 }

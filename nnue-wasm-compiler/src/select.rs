@@ -123,6 +123,27 @@ pub fn clip16(shift: u32, options: &Options) -> Result<Selection, String> {
     })
 }
 
+// (i16 a0, a1) -> u8: clamp(a, 0, clamp)^2 >> shift
+pub fn sqr_clip16(clamp: i32, shift: u32, options: &Options) -> Result<Selection, String> {
+    let kernel = Kernel::build("sqr_clip16", |k, inputs: [_; 2]| {
+        let (zero, top) = (k.add(Splat16(0)), k.add(Splat16(clamp as i16)));
+        let [lo, hi] = inputs.map(|x| {
+            let capped = k.add(MinS16(x, top));
+            let x = k.add(MaxS16(capped, zero));
+            let square = k.add(Mul16(x, x));
+            k.add(ShrU16(square, shift))
+        });
+        k.add(NarrowI16U(lo, hi))
+    });
+    let inputs: Vec<i16> = (i16::MIN..=i16::MAX).collect();
+    choose(vec![kernel], options, |kernel| {
+        inputs.as_chunks::<16>().0.iter().all(|x| {
+            let expected = from_fn(|i| ((x[i] as i32).clamp(0, clamp).pow(2) >> shift) as u8);
+            kernel.run(&[words(&x[..8]), words(&x[8..])]) == Some(expected)
+        })
+    })
+}
+
 // (i32 a0, a1) -> i16 whose signed saturation to 8 bits is clamp(a >> shift, 0, 127)
 pub fn clip32(shift: u32, options: &Options) -> Result<Selection, String> {
     let kernel = Kernel::build("clip32", |k, [a, b]| {
@@ -143,6 +164,24 @@ pub fn sqr32(shift: u32, options: &Options) -> Result<Selection, String> {
         k.add(NarrowI32S(lo, hi))
     });
     choose(vec![kernel], options, |kernel| matches_after_saturation(kernel, |x| ((x * x) >> (2 * shift + 7)).min(127)))
+}
+
+// (i32 a0, a1) -> i16 whose signed saturation to 8 bits is clamp(a >> shift, 0, 127)^2 / 127
+pub fn sqr_clip32(shift: u32, options: &Options) -> Result<Selection, String> {
+    let kernel = Kernel::build("sqr_clip32", |k, [a, b]| {
+        let (one, top) = (k.add(Splat16(1)), k.add(Splat16(127)));
+        let narrowed = k.add(NarrowI32U(a, b));
+        let shifted = k.add(ShrU16(narrowed, shift));
+        let x = k.add(MinS16(shifted, top));
+        let square = k.add(Mul16(x, x));
+        let quotient = k.add(ShrU16(square, 7));
+        let sum = k.add(Add16(square, quotient));
+        let sum = k.add(Add16(sum, one));
+        k.add(ShrU16(sum, 7))
+    });
+    choose(vec![kernel], options, |kernel| {
+        matches_after_saturation(kernel, |x| (x >> shift).clamp(0, 127).pow(2) / 127)
+    })
 }
 
 fn matches_after_saturation(kernel: &Kernel, expected: impl Fn(i64) -> i64) -> bool {
