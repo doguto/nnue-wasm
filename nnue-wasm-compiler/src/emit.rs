@@ -112,6 +112,9 @@ impl Emitter<'_> {
         for (i, l) in self.spec.affines() {
             line!(self, 2, "alignas(16) int32_t b{i}[{}];", if l.outputs == 1 { 4 } else { l.outputs });
             line!(self, 2, "alignas(16) int8_t w{i}[{}];", l.inputs.next_multiple_of(16) * l.outputs);
+            if self.relaxed && l.outputs > 1 {
+                line!(self, 2, "int group{i};");
+            }
         }
         line!(self, 1, "}};\n");
         line!(self, 1, "struct Weights {{");
@@ -183,6 +186,15 @@ impl Emitter<'_> {
                 format!("o * {} + i", l.inputs)
             };
             line!(self, 6, "to.w{i}[{index}] = from.weight(o, {});", if affine == 0 { "unit(i)" } else { "i" });
+            if self.relaxed && l.outputs > 1 {
+                line!(
+                    self,
+                    4,
+                    "to.group{i} = nnue_wasm::blocks_per_dot(to.w{i}, {}, {});",
+                    l.outputs,
+                    l.inputs.div_ceil(4)
+                );
+            }
             line!(self, 3, "}}");
         }
         line!(self, 2, "}}");
@@ -431,6 +443,20 @@ impl Emitter<'_> {
         format!("{acc} = {};", add_products(acc, products))
     }
 
+    // Adds the products of several blocks as words, and widens them once.
+    fn accumulate_group(acc: &str, v: usize, blocks: &[(String, String)]) -> String {
+        let products: Vec<String> = blocks
+            .iter()
+            .map(|(weights, input)| {
+                format!("wasm_i16x8_relaxed_dot_i8x16_i7x16(wasm_v128_load({weights} + {}), {input})", 16 * v)
+            })
+            .collect();
+        let pairs: Vec<String> =
+            products.chunks(2).map(|pair| format!("wasm_i16x8_add({})", pair.join(", "))).collect();
+        let sum = if pairs.len() == 2 { format!("wasm_i16x8_add({})", pairs.join(", ")) } else { pairs[0].clone() };
+        format!("{acc} = wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8({sum}, wasm_i16x8_const_splat(1)));")
+    }
+
     fn sparse_affine(&mut self, l: &Layer) -> Vec<String> {
         let n = self.partials(l.outputs);
         // Independent chains hide the latency of the relaxed dot product.
@@ -442,6 +468,14 @@ impl Emitter<'_> {
             }
         }
         line!(self, 2, "int j = 0;");
+        for group in if self.relaxed { &[4, 2][..] } else { &[] } {
+            line!(self, 2, "if (s.group1 >= {group}) for (; j + {group} <= count; j += {group}) {{");
+            let blocks: Vec<_> = (0..*group).map(|k| self.sparse_block(l, k)).collect();
+            for v in 0..n {
+                line!(self, 3, "{}", Self::accumulate_group(&format!("p0_{v}"), v, &blocks));
+            }
+            line!(self, 2, "}}");
+        }
         line!(self, 2, "for (; j + {unroll} <= count; j += {unroll}) {{");
         let blocks: Vec<_> = (0..unroll).map(|k| self.sparse_block(l, k)).collect();
         for v in 0..n {
@@ -553,24 +587,39 @@ impl Emitter<'_> {
             line!(self, 2, "const v128_t x{id}_{b} = wasm_i32x4_shuffle({v}, {v}, {k}, {k}, {k}, {k});");
         }
         let n = self.partials(l.outputs);
-        for first in (0..n).step_by(4) {
-            let group = first..n.min(first + 4);
-            for v in group.clone() {
-                let start = if self.relaxed {
-                    format!("wasm_v128_load(s.b{id} + {})", 4 * v)
-                } else {
-                    "wasm_i32x4_const_splat(0)".into()
-                };
-                line!(self, 2, "v128_t p{id}_{v} = {start};");
-            }
-            for b in (0..blocks).step_by(2) {
-                let pair: Vec<_> = (b..blocks.min(b + 2))
-                    .map(|b| (format!("s.w{id} + {}", b * 4 * l.outputs), format!("x{id}_{b}")))
-                    .collect();
-                for v in group.clone() {
-                    line!(self, 2, "{}", self.accumulate_blocks(&format!("p{id}_{v}"), v, &pair));
+        let block = |b: usize| (format!("s.w{id} + {}", b * 4 * l.outputs), format!("x{id}_{b}"));
+        let all: Vec<_> = (0..blocks).map(block).collect();
+        for v in 0..n {
+            let start = if self.relaxed {
+                format!("wasm_v128_load(s.b{id} + {})", 4 * v)
+            } else {
+                "wasm_i32x4_const_splat(0)".into()
+            };
+            line!(self, 2, "v128_t p{id}_{v} = {start};");
+        }
+        // With a single block there is nothing to add as words.
+        let grouped = self.relaxed && blocks.is_multiple_of(2);
+        if grouped {
+            let size = if blocks.is_multiple_of(4) { 4 } else { 2 };
+            line!(self, 2, "if (s.group{id} >= {size}) {{");
+            for first in (0..n).step_by(4) {
+                for group in all.chunks(size) {
+                    for v in first..n.min(first + 4) {
+                        line!(self, 3, "{}", Self::accumulate_group(&format!("p{id}_{v}"), v, group));
+                    }
                 }
             }
+            line!(self, 2, "}} else {{");
+        }
+        for first in (0..n).step_by(4) {
+            for pair in all.chunks(2) {
+                for v in first..n.min(first + 4) {
+                    line!(self, 2 + grouped as usize, "{}", self.accumulate_blocks(&format!("p{id}_{v}"), v, pair));
+                }
+            }
+        }
+        if grouped {
+            line!(self, 2, "}}");
         }
         if self.relaxed {
             return (0..n).map(|v| format!("p{id}_{v}")).collect();
