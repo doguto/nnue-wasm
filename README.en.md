@@ -80,7 +80,7 @@ Time per evaluation, incremental update and inference together:
   <img alt="Time per evaluation" src="benchmarks/results/evaluation-light.svg">
 </picture>
 
-Search speed inside YaneuraOu: 1.3x to 1.5x the original with `relaxed`, 1.2x to 1.3x with `simd128`.
+Search speed inside YaneuraOu: 1.3x to 1.4x the original with both `relaxed` and `simd128`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">

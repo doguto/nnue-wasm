@@ -3,58 +3,58 @@
 <text x="0" y="16" fill="#9c9c9c">Search speed in nodes per second, higher is better</text>
 <text x="0" y="48" fill="#efefef" font-weight="600">4096 · x64</text>
 <text x="150" y="77" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M158 64h128.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="296.8" y="77" fill="#efefef">311k</text>
+<path d="M158 64h157.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="325.1" y="77" fill="#efefef">333k</text>
 <text x="150" y="103" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M158 90h122.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="290.9" y="103" fill="#efefef">297k</text>
+<path d="M158 90h145.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="313.4" y="103" fill="#efefef">309k</text>
 <text x="150" y="129" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M158 116h106.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="274.6" y="129" fill="#efefef">259k</text>
+<path d="M158 116h123.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="291.0" y="129" fill="#efefef">263k</text>
 <text x="150" y="155" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M158 142h95.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="263.7" y="155" fill="#efefef">234k</text>
+<path d="M158 142h111.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="279.8" y="155" fill="#efefef">240k</text>
 <path d="M158 60v104" stroke="#474747"/>
 <text x="465" y="48" fill="#efefef" font-weight="600">2048 · x64</text>
 <text x="615" y="77" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M623 64h179.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="812.5" y="77" fill="#efefef">430k</text>
+<path d="M623 64h211.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="844.0" y="77" fill="#efefef">445k</text>
 <text x="615" y="103" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M623 90h172.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="805.4" y="103" fill="#efefef">413k</text>
+<path d="M623 90h195.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="828.7" y="103" fill="#efefef">413k</text>
 <text x="615" y="129" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M623 116h149.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="782.5" y="129" fill="#efefef">360k</text>
+<path d="M623 116h168.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="801.8" y="129" fill="#efefef">357k</text>
 <text x="615" y="155" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M623 142h136.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="769.2" y="155" fill="#efefef">328k</text>
+<path d="M623 142h155.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="788.3" y="155" fill="#efefef">330k</text>
 <path d="M623 60v104" stroke="#474747"/>
 <text x="0" y="200" fill="#efefef" font-weight="600">4096 · arm64</text>
 <text x="150" y="229" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M158 216h140.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="308.6" y="229" fill="#efefef">339k</text>
-<text x="150" y="255" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M158 242h131.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="299.5" y="255" fill="#efefef">318k</text>
-<text x="150" y="281" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M158 268h112.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="280.5" y="281" fill="#efefef">273k</text>
+<path d="M158 216h117.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="285.9" y="229" fill="#efefef">252k</text>
+<text x="150" y="255" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M158 242h115.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="283.0" y="255" fill="#efefef">246k</text>
+<text x="150" y="281" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
+<path d="M158 268h98.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="266.5" y="281" fill="#efefef">212k</text>
 <text x="150" y="307" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M158 294h96.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="264.4" y="307" fill="#efefef">235k</text>
+<path d="M158 294h81.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="249.9" y="307" fill="#efefef">178k</text>
 <path d="M158 212v104" stroke="#474747"/>
 <text x="465" y="200" fill="#efefef" font-weight="600">2048 · arm64</text>
 <text x="615" y="229" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M623 216h211.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="844.0" y="229" fill="#efefef">504k</text>
-<text x="615" y="255" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M623 242h192.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="825.3" y="255" fill="#efefef">460k</text>
-<text x="615" y="281" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M623 268h166.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="799.9" y="281" fill="#efefef">400k</text>
+<path d="M623 216h171.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="804.7" y="229" fill="#efefef">364k</text>
+<text x="615" y="255" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
+<path d="M623 242h166.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="799.7" y="255" fill="#efefef">353k</text>
+<text x="615" y="281" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
+<path d="M623 268h147.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="780.8" y="281" fill="#efefef">314k</text>
 <text x="615" y="307" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M623 294h140.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="773.9" y="307" fill="#efefef">340k</text>
+<path d="M623 294h118.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="751.6" y="307" fill="#efefef">254k</text>
 <path d="M623 212v104" stroke="#474747"/>
 </svg>

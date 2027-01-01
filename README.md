@@ -82,7 +82,7 @@ stack.pop();
   <img alt="評価 1 回の時間" src="benchmarks/results/evaluation-light.svg">
 </picture>
 
-やねうら王に組み込んだときの探索速度。`relaxed` では元の 1.3〜1.5 倍、`simd128` では 1.2〜1.3 倍になる。
+やねうら王に組み込んだときの探索速度。`relaxed` でも `simd128` でも、元の 1.3〜1.4 倍になる。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
