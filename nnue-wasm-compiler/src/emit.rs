@@ -76,7 +76,7 @@ impl Emitter<'_> {
         if self.simd {
             line!(self, 0, "#include <wasm_simd128.h>\n");
         }
-        for header in ["algorithm", "array", "cstdint", "cstring", "memory", "vector"] {
+        for header in ["algorithm", "array", "cstdint", "memory", "vector"] {
             line!(self, 0, "#include <{header}>");
         }
         line!(self, 0, "\n#include \"nnue_wasm/raw_network.h\"\n");
@@ -337,8 +337,7 @@ impl Emitter<'_> {
         };
         self.describe(what, &selection);
 
-        if !self.relaxed {
-            self.out += "    static constexpr auto kSetBits = [] {
+        self.out += "    static constexpr auto kSetBits = [] {
         std::array<std::array<uint16_t, 8>, 256> table{};
         for (int mask = 0; mask < 256; ++mask)
             for (int bit = 0, n = 0; bit < 8; ++bit)
@@ -346,22 +345,13 @@ impl Emitter<'_> {
         return table;
     }();
 
-";
-        }
-        self.out +=
-            "    static int32_t propagate(const Weights& w, const int16_t* own, const int16_t* other, int stack) {
+    static int32_t propagate(const Weights& w, const int16_t* own, const int16_t* other, int stack) {
         const Stack& s = w.stacks[stack];
 ";
         line!(self, 2, "alignas(16) uint8_t input[{}];", sparse.inputs);
-        // The nonzero blocks of 4 inputs. Bits are cheaper to store than a list of indices, but every word of bits
-        // ends with a mispredicted branch. Only the relaxed dot product is fast enough to gain from them.
-        if self.relaxed {
-            line!(self, 2, "uint16_t nonzero[{}] = {{}};", sparse_words(sparse) * 4);
-        } else {
-            line!(self, 2, "uint16_t nonzero[{}];", sparse.inputs / 4 + 8);
-            line!(self, 2, "int count = 0;");
-            line!(self, 2, "v128_t base = wasm_i16x8_const_splat(0);");
-        }
+        line!(self, 2, "uint16_t nonzero[{}];", sparse.inputs / 4 + 8);
+        line!(self, 2, "int count = 0;");
+        line!(self, 2, "v128_t base = wasm_i16x8_const_splat(0);");
         line!(self, 2, "for (int side = 0; side < 2; ++side) {{");
         line!(self, 3, "const int16_t* a = side ? other : own;");
         line!(self, 3, "uint8_t* to = input + side * {};", sparse.inputs / 2);
@@ -376,20 +366,16 @@ impl Emitter<'_> {
             line!(self, 4, "wasm_v128_store(to + i + {}, u{v});", 16 * v);
         }
         // Every byte is in [0, 127], so narrowing 32-bit blocks keeps them nonzero.
-        line!(self, 4, "const v128_t blocks = wasm_i8x16_narrow_i16x8(wasm_i16x8_narrow_i32x4(u0, u1), wasm_i16x8_narrow_i32x4(u2, u3));");
-        line!(self, 4, "const unsigned mask = wasm_i8x16_bitmask(wasm_i8x16_gt(blocks, wasm_i8x16_const_splat(0)));");
-        if self.relaxed {
-            line!(self, 4, "nonzero[(side * {} + i) / 64] = uint16_t(mask);", sparse.inputs / 2);
-        } else {
-            self.out += "                for (unsigned half : {mask & 0xff, mask >> 8}) {
+        self.out += "                const v128_t blocks = wasm_i8x16_narrow_i16x8(wasm_i16x8_narrow_i32x4(u0, u1), wasm_i16x8_narrow_i32x4(u2, u3));
+                const unsigned mask = wasm_i8x16_bitmask(wasm_i8x16_gt(blocks, wasm_i8x16_const_splat(0)));
+                for (unsigned half : {mask & 0xff, mask >> 8}) {
                     wasm_v128_store(nonzero + count, wasm_i16x8_add(base, wasm_v128_load(kSetBits[half].data())));
                     count += __builtin_popcount(half);
                     base = wasm_i16x8_add(base, wasm_i16x8_const_splat(8));
                 }
-";
+            }
         }
-        line!(self, 3, "}}");
-        line!(self, 2, "}}");
+";
         let mut values = self.sparse_affine(sparse);
         for i in (2..spec.layers.len()).step_by(2) {
             let bytes = self.activate(&spec.layers[i], &values, i)?;
@@ -449,38 +435,26 @@ impl Emitter<'_> {
         let n = self.partials(l.outputs);
         // Independent chains hide the latency of the relaxed dot product.
         let chains = if self.relaxed && n <= 4 { 3 } else { 1 };
-        let unroll = if chains > 1 { chains } else { 2 };
+        let unroll = chains.max(2);
         for k in 0..chains {
             for v in 0..n {
                 line!(self, 2, "v128_t p{k}_{v} = wasm_i32x4_const_splat(0);");
             }
         }
-        if self.relaxed {
-            line!(self, 2, "for (int word = 0; word < {}; ++word) {{", sparse_words(l));
-            line!(self, 3, "uint64_t bits;");
-            line!(self, 3, "std::memcpy(&bits, nonzero + 4 * word, 8);");
-            line!(self, 3, "for (int rest = __builtin_popcountll(bits); rest >= {unroll}; rest -= {unroll}) {{");
-        } else {
-            line!(self, 2, "{{");
-            line!(self, 3, "int j = 0;");
-            line!(self, 3, "for (; j + {unroll} <= count; j += {unroll}) {{");
-        }
+        line!(self, 2, "int j = 0;");
+        line!(self, 2, "for (; j + {unroll} <= count; j += {unroll}) {{");
         let blocks: Vec<_> = (0..unroll).map(|k| self.sparse_block(l, k)).collect();
         for v in 0..n {
             for (k, block) in blocks.chunks(unroll / chains).enumerate() {
-                line!(self, 4, "{}", self.accumulate_blocks(&format!("p{k}_{v}"), v, block));
+                line!(self, 3, "{}", self.accumulate_blocks(&format!("p{k}_{v}"), v, block));
             }
         }
-        line!(self, 3, "}}");
-        line!(self, 3, "while ({}) {{", if self.relaxed { "bits" } else { "j < count" });
+        line!(self, 2, "}}");
+        line!(self, 2, "for (; j < count; ++j) {{");
         let block = self.sparse_block(l, 0);
         for v in 0..n {
-            line!(self, 4, "{}", self.accumulate_blocks(&format!("p0_{v}"), v, std::slice::from_ref(&block)));
+            line!(self, 3, "{}", self.accumulate_blocks(&format!("p0_{v}"), v, std::slice::from_ref(&block)));
         }
-        if !self.relaxed {
-            line!(self, 4, "++j;");
-        }
-        line!(self, 3, "}}");
         line!(self, 2, "}}");
         for k in 1..chains {
             for v in 0..n {
@@ -502,14 +476,9 @@ impl Emitter<'_> {
     }
 
     fn sparse_block(&mut self, l: &Layer, k: usize) -> (String, String) {
-        if self.relaxed {
-            line!(self, 4, "const int n{k} = 64 * word + __builtin_ctzll(bits);");
-            line!(self, 4, "bits &= bits - 1;");
-        } else {
-            line!(self, 4, "const int n{k} = nonzero[j + {k}];");
-        }
-        line!(self, 4, "const v128_t x{k} = wasm_v128_load32_splat(input + 4 * n{k});");
-        line!(self, 4, "const int8_t* c{k} = s.w1 + n{k} * {};", 4 * l.outputs);
+        line!(self, 3, "const int n{k} = nonzero[j + {k}];");
+        line!(self, 3, "const v128_t x{k} = wasm_v128_load32_splat(input + 4 * n{k});");
+        line!(self, 3, "const int8_t* c{k} = s.w1 + n{k} * {};", 4 * l.outputs);
         (format!("c{k}"), format!("x{k}"))
     }
 
@@ -722,11 +691,6 @@ impl Emitter<'_> {
         line!(self, 2, "return v{}[0]{shortcut};", self.spec.layers.len() - 1);
         line!(self, 1, "}}");
     }
-}
-
-// The bits of the blocks of 4 inputs are read in words of 64.
-fn sparse_words(l: &Layer) -> usize {
-    (l.inputs / 4).div_ceil(64)
 }
 
 // The inputs are at most 127, so the sum of two products fits in 16 bits.
