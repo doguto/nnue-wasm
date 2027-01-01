@@ -51,12 +51,18 @@ struct ToyFeatures {
     }
 };
 
-int main() {
+struct BucketedFeatures : ToyFeatures {
+    static constexpr int kBuckets = 2;
+    static int bucket(const Board& b, int perspective) { return b.king[perspective]; }
+};
+
+template<typename Features>
+void test() {
     std::mt19937 rng(7);
     Net::Weights w;
     for (auto& row : w.w)
         for (auto& v : row) v = int16_t(int(rng() % 201) - 100);
-    nnue_wasm::AccumulatorStack<Net, ToyFeatures, 32> stack, fresh;
+    nnue_wasm::AccumulatorStack<Net, Features, 32> stack, fresh;
     std::vector<Board> boards{{{1, 5, 9, 13}, {0, 0}}};
     for (int step = 0; step < 200000; ++step) {
         const unsigned action = rng() % 5;
@@ -82,9 +88,14 @@ int main() {
             fresh.reset();
             if (lazy != fresh.evaluate(w, boards.back(), side, 0)) {
                 std::printf("FAILED at step %d\n", step);
-                return 1;
+                std::exit(1);
             }
         }
     }
     std::printf("ok  %d updates\n", Net::updates);
+}
+
+int main() {
+    test<ToyFeatures>();
+    test<BucketedFeatures>();
 }

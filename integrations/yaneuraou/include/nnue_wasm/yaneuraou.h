@@ -20,6 +20,7 @@ struct Concatenated;
 template<>
 struct Concatenated<Features::FeatureSet<>> {
     static constexpr int kSize = 0;
+    static constexpr bool kDependsOnKing = false;
     static bool needs_refresh(const DirtyPiece&, Color) { return false; }
     template<typename List>
     static void active(const Position&, Color, List&) {}
@@ -31,6 +32,8 @@ template<typename Head, typename... Rest>
 struct Concatenated<Features::FeatureSet<Head, Rest...>> {
     using Tail = Concatenated<Features::FeatureSet<Rest...>>;
     static constexpr int kSize = int(Head::Dimensions) + Tail::kSize;
+
+    static constexpr bool kDependsOnKing = Head::kRefreshTrigger != Features::TriggerEvent::kNone || Tail::kDependsOnKing;
 
     static bool needs_refresh(const DirtyPiece& change, Color perspective) {
         using Features::TriggerEvent;
@@ -73,6 +76,10 @@ struct InputFeatures {
     static constexpr int kMaxChanged = 4;
 
     static bool needs_refresh(Change change, int perspective) { return Indices::needs_refresh(*change, Color(perspective)); }
+
+    // Most features of HalfKPE9 change along with the attacks.
+    static constexpr int kBuckets = Indices::kDependsOnKing && !kUseHalfKPE9 ? SQ_NB : 0;
+    static int bucket(const Position& pos, int perspective) { return pos.square<KING>(Color(perspective)); }
 
     template<typename List>
     static void active(const Position& pos, int perspective, List& out) {
