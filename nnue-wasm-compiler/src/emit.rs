@@ -26,10 +26,7 @@ pub fn emit(
     let simd = options.target != Target::Scalar;
     let bytes = simd && (ft_weights == FtWeights::I8 || (ft_weights == FtWeights::Auto && facts.byte_weights));
     let relaxed = options.target == Target::Relaxed;
-    // Widened weights save the sign extensions, which are separate instructions on x64 but free on arm64.
-    let words = options.target == Target::Simd128 && options.cpu == Cpu::X64;
-    let mut e =
-        Emitter { spec, order, options, simd, relaxed, bytes, words, out: String::new(), report: String::new() };
+    let mut e = Emitter { spec, order, options, simd, relaxed, bytes, out: String::new(), report: String::new() };
     e.prologue(namespace);
     e.weights();
     e.pack();
@@ -55,7 +52,6 @@ struct Emitter<'a> {
     simd: bool,
     relaxed: bool,
     bytes: bool,
-    words: bool,
     out: String,
     report: String,
 }
@@ -100,14 +96,6 @@ impl Emitter<'_> {
         );
     }
 
-    fn affine_type(&self) -> &'static str {
-        if self.words {
-            "int16_t"
-        } else {
-            "int8_t"
-        }
-    }
-
     fn ft_type(&self) -> &'static str {
         if self.bytes {
             "int8_t"
@@ -123,7 +111,7 @@ impl Emitter<'_> {
         line!(self, 1, "struct Stack {{");
         for (i, l) in self.spec.affines() {
             line!(self, 2, "alignas(16) int32_t b{i}[{}];", if l.outputs == 1 { 4 } else { l.outputs });
-            line!(self, 2, "alignas(16) {} w{i}[{}];", self.affine_type(), l.inputs * l.outputs);
+            line!(self, 2, "alignas(16) int8_t w{i}[{}];", l.inputs * l.outputs);
         }
         line!(self, 1, "}};\n");
         line!(self, 1, "struct Weights {{");
@@ -374,12 +362,6 @@ impl Emitter<'_> {
             };
             return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
         }
-        if self.words {
-            let dot = |acc: String, (weights, input): &(String, String)| {
-                format!("wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8(wasm_v128_load({weights} + {}), {input}))", 8 * v)
-            };
-            return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
-        }
         let half = if v.is_multiple_of(2) { "low" } else { "high" };
         let products = blocks.iter().map(|(weights, input)| {
             format!("wasm_i16x8_extmul_{half}_i8x16(wasm_v128_load({weights} + {}), {input})", v / 2 * 16)
@@ -389,8 +371,8 @@ impl Emitter<'_> {
 
     fn sparse_affine(&mut self, l: &Layer) -> Vec<String> {
         let n = self.partials(l.outputs);
-        // Two independent chains hide the latency of the additions.
-        let chains = if (self.relaxed || self.words) && n <= 4 { 2 } else { 1 };
+        // Two independent chains hide the latency of the relaxed dot product.
+        let chains = if self.relaxed && n <= 4 { 2 } else { 1 };
         for k in 0..chains {
             for v in 0..n {
                 line!(self, 2, "v128_t p{k}_{v} = wasm_i32x4_const_splat(0);");
@@ -436,10 +418,8 @@ impl Emitter<'_> {
 
     fn sparse_block(&mut self, l: &Layer, k: usize) -> (String, String) {
         line!(self, 3, "const int n{k} = nonzero[j + {k}];");
-        let load = format!("wasm_v128_load32_splat(input + 4 * n{k})");
-        let input = if self.words { format!("wasm_u16x8_extend_low_u8x16({load})") } else { load };
-        line!(self, 3, "const v128_t x{k} = {input};");
-        line!(self, 3, "const {}* c{k} = s.w1 + n{k} * {};", self.affine_type(), 4 * l.outputs);
+        line!(self, 3, "const v128_t x{k} = wasm_v128_load32_splat(input + 4 * n{k});");
+        line!(self, 3, "const int8_t* c{k} = s.w1 + n{k} * {};", 4 * l.outputs);
         (format!("c{k}"), format!("x{k}"))
     }
 
@@ -473,12 +453,7 @@ impl Emitter<'_> {
         let blocks = l.inputs / 4;
         for b in 0..blocks {
             let (v, k) = (&inputs[b / 4], b % 4);
-            if self.words {
-                let wide = format!("wasm_u16x8_extend_{}_u8x16({v})", if k < 2 { "low" } else { "high" });
-                line!(self, 2, "const v128_t x{id}_{b} = wasm_i64x2_shuffle({wide}, {wide}, {0}, {0});", k % 2);
-            } else {
-                line!(self, 2, "const v128_t x{id}_{b} = wasm_i32x4_shuffle({v}, {v}, {k}, {k}, {k}, {k});");
-            }
+            line!(self, 2, "const v128_t x{id}_{b} = wasm_i32x4_shuffle({v}, {v}, {k}, {k}, {k}, {k});");
         }
         let n = self.partials(l.outputs);
         for first in (0..n).step_by(4) {
@@ -520,11 +495,6 @@ impl Emitter<'_> {
             let weights = format!("s.w{id} + {}", 16 * v);
             if self.relaxed {
                 line!(self, 2, "{}", self.accumulate_blocks(&acc, 0, &[(weights, input.clone())]));
-            } else if self.words {
-                let halves = [(0, "low"), (8, "high")].map(|(offset, half)| {
-                    (format!("{weights} + {offset}"), format!("wasm_u16x8_extend_{half}_u8x16({input})"))
-                });
-                line!(self, 2, "{}", self.accumulate_blocks(&acc, 0, &halves));
             } else {
                 let products = ["low", "high"]
                     .map(|half| format!("wasm_i16x8_extmul_{half}_i8x16(wasm_v128_load({weights}), {input})"));

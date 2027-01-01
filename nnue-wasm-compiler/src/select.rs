@@ -160,7 +160,7 @@ fn choose(candidates: Vec<Kernel>, options: &Options, valid: impl Fn(&Kernel) ->
         .into_iter()
         .filter(|k| (options.target == Target::Relaxed || !k.uses_relaxed()) && valid(k))
         .collect();
-    candidates.sort_by_key(|k| k.cost(options.cpu));
+    candidates.sort_by_key(|k| (k.cost(options.cpu), k.cost(Cpu::Both)));
     let forced = candidates.iter().find(|k| Some(k.name) == options.force.as_deref());
     let best = forced.or(candidates.first()).ok_or("no valid lowering for this quantization")?.clone();
     Ok(Selection { best, candidates })
@@ -198,7 +198,7 @@ mod tests {
 
     #[test]
     fn orders_by_the_cost_on_the_cpu() {
-        assert_eq!(names(127, 7, Target::Relaxed, Cpu::X64)[0], "relaxed_even_odd");
+        assert_eq!(names(127, 7, Target::Relaxed, Cpu::X64)[0], "signed_products");
         assert_eq!(names(127, 7, Target::Relaxed, Cpu::Arm64)[0], "high_bytes");
     }
 

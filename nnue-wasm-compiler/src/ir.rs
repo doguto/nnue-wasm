@@ -72,7 +72,8 @@ impl Inst {
             ExtMulLowU8(..) | ExtMulLowS8(..) | ExtMulLowS16(..) | ExtMulHighS16(..) => (3, 1),
             ExtMulHighU8(..) | ExtMulHighS8(..) => (4, 1),
             OddBytes(..) => (6, 1),
-            RelaxedDot16(..) => (1, 3),
+            // One instruction on x64, but measured to be slower than that.
+            RelaxedDot16(..) => (2, 3),
             MinS16(..) | MaxS16(..) | MaxS8(..) | Add8(..) | Mul16(..) | ShrU16(..) | ShrS16(..) | Shl16(..)
             | ShrU32(..) | And(..) | AndNot(..) | Or(..) => (1, 1),
         };
