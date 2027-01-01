@@ -46,6 +46,8 @@ nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
 | `simd128` | Wasm SIMD (`-msimd128`) |
 | `scalar` | Any C++17 compiler; the reference for the tests |
 
+`--profile` takes example positions and reorders the weights to skip more work. The scores do not change. Each line is one position: its active feature indices, separated by spaces.
+
 Use it in an engine:
 
 ```cpp

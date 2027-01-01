@@ -1,5 +1,5 @@
 diff --git a/source/eval/nnue/evaluate_nnue.cpp b/source/eval/nnue/evaluate_nnue.cpp
-index c2fc30c..1ff0685 100644
+index c2fc30c..9a66c30 100644
 --- a/source/eval/nnue/evaluate_nnue.cpp
 +++ b/source/eval/nnue/evaluate_nnue.cpp
 @@ -854,6 +854,12 @@ void load_eval(LazyNumaReplicatedSystemWide<NNUE::NnueNetworks>& network, const
@@ -15,12 +15,16 @@ index c2fc30c..1ff0685 100644
                  return NNUE::ReadParameters(
                    network, options,
                    stream, &failed_file);
-@@ -906,7 +912,21 @@ Value evaluate(const NNUE::NnueNetworks& network, const Position& pos) {
+@@ -906,7 +912,25 @@ Value evaluate(const NNUE::NnueNetworks& network, const Position& pos) {
  }
  
  Value evaluate(const NNUE::NnueNetworks& network, const Position& pos, NNUE::AccumulatorStack& stack, NNUE::AccumulatorCaches& refreshTable) {
 +#if defined(USE_NNUE_WASM)
 +    (void) refreshTable;
++#if defined(NNUE_WASM_PROFILE)
++    if (const auto line = NNUE::Wasm::sample(pos); !line.empty())
++        sync_cout << "info string profile" << line << sync_endl;
++#endif
 +    const int bucket = NNUE::stack_index_for_nnue(pos, network, &stack.latest());
 +    const int output = stack.wasm.evaluate(*NNUE::Wasm::weights, pos, pos.side_to_move(), bucket);
 +    const Value score = std::clamp(Value(output / NNUE::FV_SCALE), -VALUE_MAX_EVAL, VALUE_MAX_EVAL);

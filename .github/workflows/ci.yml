@@ -128,7 +128,7 @@ jobs:
           integrations/yaneuraou/fetch.sh "$RUNNER_TEMP/yaneuraou"
           mkdir "$RUNNER_TEMP/generated"
           nnue-wasm-compiler/target/release/nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_${{ matrix.width }}_8_64.nnue \
-            --net "$RUNNER_TEMP/eval/nn.bin" --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
+            --net "$RUNNER_TEMP/eval/nn.bin" --profile integrations/yaneuraou/ka2.profile --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
           make -C "$RUNNER_TEMP/yaneuraou/source" -j"$(nproc)" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
             YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_${{ matrix.width }}_8_64_progress8 \
             TARGET="$RUNNER_TEMP/yaneuraou.js" EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \

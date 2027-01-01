@@ -46,6 +46,8 @@ nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
 | `simd128` | Wasm SIMD（`-msimd128`） |
 | `scalar` | 任意の C++17 環境。結果の照合に使う |
 
+`--profile` に局面の例を渡すと、重みを並べ替えて計算を減らす。評価値は変わらない。形式は 1 行に 1 局面で、有効な特徴番号を空白で区切る。
+
 エンジンに組み込む。
 
 ```cpp

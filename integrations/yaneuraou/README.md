@@ -8,7 +8,8 @@
 | `yaneuraou.patch` | やねうら王への変更。`USE_NNUE_WASM` を定義したビルドで有効になる |
 | `include/nnue_wasm/yaneuraou.h` | 局面から特徴番号への変換と、評価関数ファイルの読み込み |
 | `fetch.sh` | やねうら王を取得してパッチを当てる |
-| `self_play.js` | 自己対局による検証 |
+| `self_play.js` | 自己対局による検証と、プロファイルの作成 |
+| `ka2.profile` | K+A2 の特徴番号によるプロファイル。幅や重みが違うネットワークにも使える |
 
 ## ビルド
 
@@ -19,7 +20,7 @@ $NNUE_WASM/integrations/yaneuraou/fetch.sh yaneuraou
 
 mkdir generated
 nnue-wasm-compiler $NNUE_WASM/nnue-wasm-compiler/specs/ka2_2048_8_64.nnue --net eval/nn.bin \
-    --target simd128 --namespace nnue_wasm_net -o generated/nnue_wasm_net.h
+    --profile $NNUE_WASM/integrations/yaneuraou/ka2.profile --target simd128 --namespace nnue_wasm_net -o generated/nnue_wasm_net.h
 
 make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
     YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_2048_8_64_progress8 \
@@ -35,4 +36,12 @@ make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3
 
 ```sh
 node $NNUE_WASM/integrations/yaneuraou/self_play.js . eval 10
+```
+
+## プロファイルの作成
+
+`EXTRA_CPPFLAGS` に `-DNNUE_WASM_PROFILE` を足してビルドし、自己対局の局面を書き出す。
+
+```sh
+node $NNUE_WASM/integrations/yaneuraou/self_play.js . eval 8 4 ka2.profile
 ```

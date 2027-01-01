@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <istream>
 #include <memory>
 #include <string>
@@ -66,6 +67,18 @@ using AccumulatorStack = nnue_wasm::AccumulatorStack<Net, InputFeatures, MAX_PLY
 
 // Replaced only while no search is running, like the network of the engine.
 inline std::unique_ptr<Net::Weights> weights;
+
+// The active features of one evaluated position in 509, for the profile of nnue-wasm-compiler. Empty for the others.
+inline std::string sample(const YaneuraOu::Position& pos) {
+    static std::atomic<unsigned> count{0};
+    const unsigned n = count++;
+    if (n % 509 != 0) return "";
+    nnue_wasm::FeatureList<InputFeatures::kMaxActive> active;
+    InputFeatures::active(pos, n / 509 % 2, active);
+    std::string line;
+    for (int i = 0; i < active.size; ++i) line += " " + std::to_string(active.values[i]);
+    return line;
+}
 
 // Leaves the stream at its beginning. Returns an empty string on success, otherwise the reason of the failure.
 inline std::string load(std::istream& stream) {
