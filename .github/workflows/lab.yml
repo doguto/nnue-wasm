@@ -1,0 +1,45 @@
+name: Lab
+
+on:
+  push:
+    paths: [lab/**, .github/workflows/lab.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+        network: [micro, mini]
+        target: [simd128, relaxed]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    env:
+      CONFIG: ${{ matrix.network }}-${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: ./.github/actions/setup-emsdk
+        with:
+          version: 7.0.5
+      - name: Measure
+        run: |
+          mkdir -p work/lab && tar -C work/lab -xf lab/lab.tar.xz && cd work/lab
+          curl -fsSL --retry 3 --create-dirs -o "../eval/${{ matrix.network }}/nn.bin" \
+            "https://image.nari-note.com/engine/20261201-a572de4/tsuyouraou-${{ matrix.network }}/nn.bin"
+          flags=-msimd128; [ "${{ matrix.target }}" = relaxed ] && flags="$flags -mrelaxed-simd"
+          build() {
+            include=std; case $1 in *fuse) include=fuse ;; *chain) include=chain ;; esac
+            em++ -std=c++20 -O3 -DNDEBUG $flags -Iv/$1/$CONFIG -Iinc/$include replay.cpp -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB \
+              -sSTACK_SIZE=1MB -sNODERAWFS=1 -sENVIRONMENT=node -o v/$1/$CONFIG/r.js
+          }
+          export -f build; export flags
+          ls v | xargs -P 4 -I{} bash -c 'build {}'
+          CFG=$CONFIG python3 ab.py 8 n-base $(ls v | grep -v '^n-base$') | tee result.txt
+          lscpu | grep 'Model name' >> result.txt
+          echo "::notice title=${{ matrix.runner }} $CONFIG::$(sed ':a;N;$!ba;s/%/%25/g;s/\n/%0A/g' result.txt)"
