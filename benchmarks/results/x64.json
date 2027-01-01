@@ -1,0 +1,38 @@
+{
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "arch": "x64",
+  "node": "v24.22.3",
+  "evaluation": {
+    "micro": {
+      "nnue-wasm-relaxed": 1450,
+      "nnue-wasm-simd128": 1773,
+      "yaneuraou-relaxed": 1905,
+      "yaneuraou": 2383,
+      "haitaka": 2916,
+      "ahoshogi": 1817
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 2488,
+      "nnue-wasm-simd128": 2965,
+      "yaneuraou-relaxed": 3468,
+      "yaneuraou": 4106,
+      "chinpansy": 4782,
+      "haitaka": 5428,
+      "ahoshogi": 3245
+    }
+  },
+  "search": {
+    "micro": {
+      "nnue-wasm-relaxed": 444883,
+      "nnue-wasm-simd128": 413299,
+      "yaneuraou-relaxed": 357468,
+      "yaneuraou": 329703
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 333324,
+      "nnue-wasm-simd128": 309082,
+      "yaneuraou-relaxed": 262720,
+      "yaneuraou": 239629
+    }
+  }
+}

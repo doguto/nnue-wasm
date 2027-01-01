@@ -1,0 +1,10 @@
+network halfkahm2_512_8_64_screlu
+features 73305 active 40
+transformer 512
+sqr_clip clamp 255 shift 9
+stacks 1
+affine 8
+sqr_clip shift 6
+affine 64
+sqr_clip shift 6
+affine 1

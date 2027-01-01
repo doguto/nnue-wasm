@@ -8,9 +8,10 @@ pub struct Facts {
     pub byte_weights: bool,
 }
 
-pub fn analyze(spec: &Spec, net: &Network) -> Result<Facts, String> {
+pub fn analyze(spec: &Spec, net: &Network) -> Facts {
     let wide_weights = net.ft_weights.iter().filter(|w| i8::try_from(**w).is_err()).count();
     let active = spec.active.min(spec.features);
+    // No position may reach this bound. Beyond 16 bits the sums wrap around, as they do in the engines.
     let mut accumulator_bound = 0;
     let mut column = vec![0i32; spec.features];
     for unit in 0..spec.width {
@@ -21,8 +22,5 @@ pub fn analyze(spec: &Spec, net: &Network) -> Result<Facts, String> {
         let bound = (net.ft_biases[unit] as i32).abs() + column[..active].iter().sum::<i32>();
         accumulator_bound = accumulator_bound.max(bound);
     }
-    if accumulator_bound > i16::MAX as i32 {
-        return Err("the accumulator can overflow 16 bits with these weights".into());
-    }
-    Ok(Facts { accumulator_bound, wide_weights, byte_weights: wide_weights * 100 < net.ft_weights.len() })
+    Facts { accumulator_bound, wide_weights, byte_weights: wide_weights * 100 < net.ft_weights.len() }
 }

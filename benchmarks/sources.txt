@@ -1,0 +1,3 @@
+chinpansy https://github.com/Nakanishi123/chinpansy aedc748ee7741942cd7487900f06799aa83efcf2
+haitaka https://github.com/na2hiro/haitaka-variants eb437ad74c0736d86df47106ede9918d6f1c512a
+ahoshogi https://github.com/Nakanishi123/ahoshogi d7e053720e0b1c05fd50456430f52182419dedf2

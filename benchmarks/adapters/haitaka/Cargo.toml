@@ -1,0 +1,20 @@
+[package]
+name = "bench-haitaka"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+# build.sh links this directory to the checkout.
+[dependencies]
+haitaka = { path = "upstream/haitaka", default-features = false }
+
+[profile.release]
+codegen-units = 1
+lto = true
+panic = "abort"
+
+[workspace]

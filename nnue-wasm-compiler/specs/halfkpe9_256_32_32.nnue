@@ -1,0 +1,10 @@
+network halfkpe9_256_32_32
+features 1128492 active 38
+transformer 256
+clip shift 0
+stacks 1
+affine 32
+clip shift 6
+affine 32
+clip shift 6
+affine 1

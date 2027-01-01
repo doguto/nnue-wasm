@@ -63,8 +63,8 @@ int main(int argc, char** argv) {
     struct Pair { alignas(64) int16_t s[W]; alignas(64) int16_t v[W]; };
     auto x = std::make_unique<Pair[]>(8);
     auto same = [&](int i) { 
-        for (int slot = 0; slot < W; ++slot)
-            if (x[i].v[slot] != x[i].s[Simd::unit(slot)]) return false;
+        for (int u = 0; u < W; ++u)
+            if (x[i].v[u] != x[i].s[Simd::unit(u)]) return false;
         return true;
     };
     auto feature = [&] { return uint32_t(rng() % Simd::kFeatures); };
@@ -89,8 +89,8 @@ int main(int argc, char** argv) {
         expect(Scalar::propagate(*a, x[to].s, x[from].s, stack) == Simd::propagate(*b, x[to].v, x[from].v, stack), "propagate");
         if (round % 50 == 0) {
             const int range = round % 100 ? 32767 : 200;
-            for (int i = 0; i < W; ++i) x[from].s[i] = int16_t(int(rng() % (2 * range + 1)) - range);
-            for (int i = 0; i < W; ++i) x[from].v[i] = x[from].s[Simd::unit(i)];
+            for (auto& value : x[from].s) value = int16_t(int(rng() % (2 * range + 1)) - range);
+            for (int u = 0; u < W; ++u) x[from].v[u] = x[from].s[Simd::unit(u)];
         }
     }
 

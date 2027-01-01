@@ -1,10 +1,9 @@
-// node self_play.js <engine dir> <eval dir> <games> [threads] [profile]
+// node self_play.js <engine dir> <eval dir> <games> [threads]
 // Plays the engine against itself. With NNUE_WASM_VERIFY every evaluation is compared with the original one.
-// With NNUE_WASM_PROFILE the active features of sampled positions are written to the profile.
 const fs = require('fs');
 const path = require('path');
 
-const [engineDir, evalDir, games, threads = '2', profile] = process.argv.slice(2);
+const [engineDir, evalDir, games, threads = '2'] = process.argv.slice(2);
 const script = path.resolve(engineDir, 'yaneuraou.js');
 const NODES = 3000;
 const MAX_MOVES = 200;
@@ -27,15 +26,13 @@ async function main() {
   });
   engine.FS.mkdir('/eval');
   for (const file of ['nn.bin', 'progress.bin']) {
+    if (!fs.existsSync(path.resolve(evalDir, file))) continue;
     engine.FS.writeFile(`/eval/${file}`, fs.readFileSync(path.resolve(evalDir, file)));
   }
 
   let waiting = null;
-  const samples = [];
   engine.addMessageListener((line) => {
     if (/Error/.test(line)) fail(line);
-    const sample = line.match(/^info string profile (.*)/);
-    if (sample) samples.push(sample[1]);
     if (waiting && line.startsWith(waiting.prefix)) {
       const { resolve } = waiting;
       waiting = null;
@@ -81,7 +78,6 @@ async function main() {
     }
   }
   if (searched < Number(games) * 20) fail(`only ${searched} positions were searched`);
-  if (profile) fs.writeFileSync(profile, samples.join('\n') + '\n');
   console.log(`ok  ${searched} positions`);
   process.exit(0);
 }

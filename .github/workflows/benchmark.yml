@@ -1,0 +1,77 @@
+name: Benchmark
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [benchmarks/**, '!benchmarks/results/**', '!**.md', .github/workflows/benchmark.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUSTUP_TOOLCHAIN: 1.100.1
+  NETWORK_URL: https://image.nari-note.com/engine/20261201-a572de4
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Set up emsdk
+        run: |
+          for version in 7.0.5 3.1.43; do
+            git clone --quiet --depth 1 --branch "$version" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk-$version"
+            "$RUNNER_TEMP/emsdk-$version/emsdk" install "$version"
+            "$RUNNER_TEMP/emsdk-$version/emsdk" activate "$version"
+          done
+      - name: Download the networks
+        run: |
+          for network in micro mini; do
+            for file in nn.bin progress.bin; do
+              curl -fsSL --retry 3 --create-dirs -o "$RUNNER_TEMP/networks/$network/$file" "$NETWORK_URL/tsuyouraou-$network/$file"
+            done
+          done
+      - run: benchmarks/build.sh "$RUNNER_TEMP/networks" "$RUNNER_TEMP/bench"
+        env:
+          EMSDK: ${{ runner.temp }}/emsdk-7.0.5
+          EMSDK_YANEURAOU: ${{ runner.temp }}/emsdk-3.1.43
+      - run: rm -rf "$RUNNER_TEMP/bench/work"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/bench
+            ${{ runner.temp }}/networks
+
+  run:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: x64, runner: ubuntu-24.04 }
+          - { arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: ${{ runner.temp }}/build
+      - run: node benchmarks/run.js "$RUNNER_TEMP/build/bench" "$RUNNER_TEMP/build/networks" "${{ matrix.arch }}.json"
+      - run: echo "::notice title=${{ matrix.arch }}.json::$(jq -c . "${{ matrix.arch }}.json")"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.arch }}
+          path: ${{ matrix.arch }}.json

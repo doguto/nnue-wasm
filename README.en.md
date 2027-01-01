@@ -37,16 +37,17 @@ Generate the header:
 
 ```sh
 nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
-    --net nn.bin --target simd128 --namespace net -o net.h
+    --net nn.bin --samples nnue-wasm-compiler/specs/ka2.samples \
+    --target simd128 --namespace net -o net.h
 ```
+
+`--samples` is optional. Given the features of some positions, it reorders the units so that more zero inputs are skipped. The evaluation does not change.
 
 | `--target` | Requires |
 | --- | --- |
 | `relaxed` | Wasm relaxed SIMD (`-mrelaxed-simd`) |
 | `simd128` | Wasm SIMD (`-msimd128`) |
 | `scalar` | Any C++17 compiler; the reference for the tests |
-
-`--profile` takes example positions and reorders the weights to skip more work. The scores do not change. Each line is one position: its active feature indices, separated by spaces.
 
 Use it in an engine:
 
@@ -68,14 +69,44 @@ stack.pop();
 
 Keep one `AccumulatorStack` per search thread. `Weights` is read-only and can be shared.
 
+## Supported networks
+
+| Description | Networks |
+| --- | --- |
+| `halfkp_256_32_32` | Suisho 5, Háo, Haojian, COCO, tanuki- (WCSC29 to Denryu-sen 3) |
+| `halfkp_512_8_64` | Shinden 3, Suisho 10 |
+| `halfkp_512_8_96` | tanuki- WCSC35 |
+| `halfkp_768_16_64` | AobaNNUE, Suisho 10 beta |
+| `halfkp_1024_8_32` | Lí, tanuki- WCSC32 |
+| `halfkp_1024_8_64` | Suisho 11 alpha, tanuki- WCSC34 |
+| `halfkpvm_256_32_32` | tanuki- Denryu-sen 2 |
+| `halfkpe9_256_32_32` | HalfKPE9 (tttak), BURNING BRIDGES |
+| `kp_256_32_32` | Uonuma-san YaneuraOu, SuishoPetite |
+| `halfka2_1024_8_64` | Tsuyouraou 11 |
+| `ka2_2048_8_64`, `ka2_4096_8_64` | Tsuyouraou 11 micro, mini |
+| `halfka2_1024_7_64` | Suisho 11, Suisho 11 Plus |
+| `halfkahm2_1536_15_32` | Suisho 11 beta |
+| `halfk*_512_8_64*` | The samples of tatara |
+
+Other sizes work with a description of their own.
+
 ## Speed
 
-Search speed of the Wasm build of YaneuraOu (`simd128`, 1 thread, fixed depth, Node.js 22, Xeon 2.3GHz, median).
+Compared with other Wasm implementations running the same networks (Tsuyouraou 11 mini / micro, width 4096 / 2048). GitHub Actions x64 and arm64, Node.js 24, 1 thread, median. See [`benchmarks/`](benchmarks/) for the conditions and how to reproduce (Japanese).
 
-| Network width | YaneuraOu | nnue-wasm | Ratio |
-| --- | --- | --- | --- |
-| 4096 | 137k nps | 341k nps | 2.5x |
-| 2048 | 219k nps | 422k nps | 1.9x |
+Time per evaluation, incremental update and inference together:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/evaluation-dark.svg">
+  <img alt="Time per evaluation" src="benchmarks/results/evaluation-light.svg">
+</picture>
+
+Search speed inside YaneuraOu: 1.3x to 1.4x the original with both `relaxed` and `simd128`.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
+  <img alt="Search speed" src="benchmarks/results/search-light.svg">
+</picture>
 
 ## Credits
 

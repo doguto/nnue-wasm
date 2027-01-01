@@ -1,0 +1,10 @@
+network halfkahm2_1536_15_32
+features 73305 active 40
+transformer 1536
+pairwise_mul clamp 127 shift 7
+stacks 9
+affine 16 shortcut
+sqr_concat_clip shift 6
+affine 32
+clip shift 6
+affine 1
