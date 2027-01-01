@@ -26,13 +26,7 @@ pub fn emit(
     let simd = options.target != Target::Scalar;
     let bytes = simd && (ft_weights == FtWeights::I8 || (ft_weights == FtWeights::Auto && facts.byte_weights));
     let relaxed = options.target == Target::Relaxed;
-    let widening = match (bytes, options.cpu) {
-        (false, _) => Widening::None,
-        (true, Cpu::Arm64) => Widening::Extend,
-        (true, _) => Widening::Split,
-    };
-    let mut e =
-        Emitter { spec, order, options, simd, relaxed, bytes, widening, out: String::new(), report: String::new() };
+    let mut e = Emitter { spec, order, options, simd, relaxed, bytes, out: String::new(), report: String::new() };
     e.prologue(namespace);
     e.weights();
     e.pack();
@@ -48,18 +42,6 @@ pub fn emit(
     Ok(Output { header: e.out, report: e.report })
 }
 
-// How 8-bit columns of the transformer are widened to the 16 bits of the accumulator.
-#[derive(Clone, Copy, PartialEq)]
-enum Widening {
-    None,
-    // Sign-extends the halves of 16 bytes, which arm64 does as part of the addition.
-    Extend,
-    // Byte 2k belongs to unit k and has an offset of 128, byte 2k + 1 belongs to unit k + 8.
-    // The sums of the whole words and of their high bytes give both halves without a shuffle.
-    // Most x64 CPUs execute only one shuffle per cycle.
-    Split,
-}
-
 // A move changes at most three features of a perspective in most feature sets.
 const MAX_PAIRS: usize = 3;
 
@@ -70,7 +52,6 @@ struct Emitter<'a> {
     simd: bool,
     relaxed: bool,
     bytes: bool,
-    widening: Widening,
     out: String,
     report: String,
 }
@@ -166,22 +147,16 @@ impl Emitter<'_> {
         line!(self, 1, "// Called for every feature in order.");
         line!(self, 1, "static void pack_feature(Weights& w, int feature, const int16_t* weights) {{");
         if self.bytes {
-            let store = if self.widening == Widening::Split {
-                "const int lane = u % 16, odd = lane / 8;
-            w.ft_weights[size_t(feature) * kWidth + (u - lane) + lane % 8 * 2 + odd] = int8_t(odd ? low : low + 128)"
-            } else {
-                "w.ft_weights[size_t(feature) * kWidth + u] = int8_t(low)"
-            };
-            self.out += &"        if (feature == 0) w.wide.clear();
+            self.out += "        if (feature == 0) w.wide.clear();
         w.wide_begin[feature] = uint32_t(w.wide.size());
         for (int u = 0; u < kWidth; ++u) {
             const int weight = weights[unit(u)], low = std::clamp(weight, -128, 127);
-            STORE;
+            const int lane = u % 16, odd = lane / 8;
+            w.ft_weights[size_t(feature) * kWidth + (u - lane) + lane % 8 * 2 + odd] = int8_t(odd ? low : low + 128);
             if (weight != low) w.wide.push_back({uint16_t(u), int16_t(weight - low)});
         }
         w.wide_begin[feature + 1] = uint32_t(w.wide.size());
-"
-            .replace("STORE", store);
+";
         } else {
             line!(
                 self,
@@ -214,16 +189,15 @@ impl Emitter<'_> {
         line!(self, 1, "}}\n");
     }
 
-    // The low and the high 8 units of 16 in a column. With Split, the sums of these still need join().
+    // The low and the high 8 units of 16 in a column. In 8-bit columns, byte 2k belongs to unit k and has an offset
+    // of 128, byte 2k + 1 belongs to unit k + 8. join() separates them after the whole words and their high bytes
+    // were summed. Sign extension needs shuffles instead, and most x64 CPUs execute only one of them per cycle.
     fn halves(&mut self, depth: usize, name: &str, column: &str) -> [String; 2] {
-        if self.widening == Widening::None {
+        if !self.bytes {
             return [format!("wasm_v128_load({column})"), format!("wasm_v128_load({column} + 8)")];
         }
         line!(self, depth, "const v128_t {name} = wasm_v128_load({column});");
-        match self.widening {
-            Widening::Split => [name.into(), format!("wasm_i16x8_shr({name}, 8)")],
-            _ => ["low", "high"].map(|half| format!("wasm_i16x8_extend_{half}_i8x16({name})")),
-        }
+        [name.into(), format!("wasm_i16x8_shr({name}, 8)")]
     }
 
     fn join(words: &str, high: &str) -> String {
@@ -271,10 +245,9 @@ impl Emitter<'_> {
     }
 
     fn replace_block(&mut self, pairs: usize, at: usize) {
-        let split = self.widening == Widening::Split;
         let old = [0, 8].map(|lane| format!("wasm_v128_load(src + i + {})", at + lane));
-        let mut sums = if split { [String::new(), String::new()] } else { old.clone() };
-        // With Split the offsets of an added and a removed column cancel.
+        let mut sums = if self.bytes { [String::new(), String::new()] } else { old.clone() };
+        // The offsets of an added and a removed column cancel.
         for p in 0..pairs {
             for (op, column) in [("add", format!("a{p}")), ("sub", format!("r{p}"))] {
                 let halves = self.halves(3, &format!("{column}_{at}"), &format!("{column} + i + {at}"));
@@ -283,7 +256,7 @@ impl Emitter<'_> {
                 }
             }
         }
-        if split {
+        if self.bytes {
             let [words, high] = sums;
             line!(self, 3, "const v128_t h{at} = {high};");
             let low = Self::join(&words, &format!("h{at}"));
@@ -297,11 +270,10 @@ impl Emitter<'_> {
 
     // Keeps a part of the accumulator in registers while it goes through the lists of features.
     fn sum_columns(&mut self, from: &str, lists: &[(&str, &str, &str)], depth: usize) {
-        let split = self.widening == Widening::Split;
         line!(self, depth, "for (int i = 0; i < kWidth; i += 64) {{");
         for v in 0..8 {
             let old = format!("wasm_v128_load({from} + i + {})", 8 * v);
-            let start = if split { "wasm_i16x8_const_splat(0)" } else { &old };
+            let start = if self.bytes { "wasm_i16x8_const_splat(0)" } else { &old };
             line!(self, depth + 1, "v128_t s{v} = {start};");
         }
         for (features, size, op) in lists {
@@ -315,7 +287,7 @@ impl Emitter<'_> {
             }
             line!(self, depth + 1, "}}");
         }
-        if split {
+        if self.bytes {
             let sign = |op: &str| if op == "add" { "-" } else { "+" };
             let count: String = lists.iter().map(|(_, size, op)| format!(" {} {size}", sign(op))).collect();
             line!(self, depth + 1, "const v128_t offset = wasm_i16x8_splat(int16_t(128 * (0{count})));");
