@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -61,9 +62,9 @@ jobs:
       - name: Compare with the scalar kernels
         run: |
           for spec in nnue-wasm-compiler/specs/*.nnue; do
-            for weights in i8 i16; do
-              echo "$(basename "$spec" .nnue) $weights"
-              tests/run.sh nnue-wasm-compiler/target/release/nnue-wasm-compiler "$spec" ${{ matrix.target }} "" --ft-weights "$weights"
+            for options in "--ft-weights i8" "--ft-weights i16" "--ft-weights i8 --cpu x64"; do
+              echo "$(basename "$spec" .nnue) $options"
+              tests/run.sh nnue-wasm-compiler/target/release/nnue-wasm-compiler "$spec" ${{ matrix.target }} "" $options
             done
           done
 
@@ -102,8 +103,30 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { network: tsuyouraou-micro, width: 2048 }
-          - { network: tsuyouraou-mini, width: 4096 }
+          - { network: tsuyouraou-micro, spec: ka2_2048_8_64, edition: SFNN_ka2_2048_8_64_progress8 }
+          - { network: tsuyouraou-mini, spec: ka2_4096_8_64, edition: SFNN_ka2_4096_8_64_progress8 }
+          - spec: halfkp_256_32_32
+            edition: NNUE
+            archive: yaneurao/YaneuraOu/releases/download/suisho5/Suisho5.7z
+          - spec: halfkp_1024_8_32
+            edition: NNUE_halfkp_1024x2_8_32
+            archive: nodchip/tanuki-/releases/download/tanuki-wcsc33-2023-05-04/tanuki-wcsc33-2023-05-04.7z
+          - spec: halfkpvm_256_32_32
+            edition: NNUE_HALFKP_VM_256X2_32_32
+            archive: nodchip/tanuki-/releases/download/tanuki-denryu2/tanuki-denryu2.7z
+          - spec: halfkpe9_256_32_32
+            edition: NNUE_HALFKPE9
+            archive: tttak/YaneuraOu/releases/download/HalfKPE9_20240313b/HalfKPE9_20240313.zip
+          - spec: kp_256_32_32
+            edition: NNUE_KP256
+            archive: yaneurao/YaneuraOu/releases/download/20190212_k-p-256-32-32/20190212_k-p-256-32-32.zip
+          # Without a network that can be downloaded: random weights.
+          - { spec: halfkp_512_8_64, edition: NNUE_halfkp_512x2_8_64 }
+          - { spec: halfkp_768_16_64, edition: NNUE_halfkp_768x2_16_64 }
+          - { spec: halfkahm2_1536_15_32, edition: SFNN_halfkahm2_1536_15_32_k3k3 }
+          - { spec: halfka2_1024_7_64, edition: SFNN_halfka2_1024_7_64_k3k3 }
+          - { spec: halfka2_1024_8_64, edition: SFNN_halfka2_1024_8_64_progress8 }
+    name: yaneuraou (${{ matrix.spec }})
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -118,19 +141,30 @@ jobs:
           version: 3.1.43
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
       - run: cargo build --locked --release --manifest-path nnue-wasm-compiler/Cargo.toml
-      - name: Download the network
+      - run: integrations/yaneuraou/fetch.sh "$RUNNER_TEMP/yaneuraou"
+      - name: Prepare the network
         run: |
-          for file in nn.bin progress.bin; do
-            curl -fsSL --retry 3 --create-dirs -o "$RUNNER_TEMP/eval/$file" "$NETWORK_URL/${{ matrix.network }}/$file"
-          done
+          mkdir "$RUNNER_TEMP/eval"
+          if [ -n "${{ matrix.archive }}" ]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/archive" "https://github.com/${{ matrix.archive }}"
+            7z e -y -o"$RUNNER_TEMP/eval" "$RUNNER_TEMP/archive" -r nn.bin > /dev/null
+          elif [ -n "${{ matrix.network }}" ]; then
+            curl -fsSL --retry 3 -o "$RUNNER_TEMP/eval/nn.bin" "$NETWORK_URL/${{ matrix.network }}/nn.bin"
+          else
+            edition="${{ matrix.edition }}"
+            python3 "$RUNNER_TEMP/yaneuraou/tools/build/nnue_arch_gen.py" "${edition#NNUE_}" "$RUNNER_TEMP" \
+              --write-dummy-nn "$RUNNER_TEMP/eval/nn.bin"
+          fi
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/eval/progress.bin" "$NETWORK_URL/${{ matrix.network || 'tsuyouraou-mini' }}/progress.bin"
       - name: Build with verification
         run: |
-          integrations/yaneuraou/fetch.sh "$RUNNER_TEMP/yaneuraou"
           mkdir "$RUNNER_TEMP/generated"
-          nnue-wasm-compiler/target/release/nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_${{ matrix.width }}_8_64.nnue \
-            --net "$RUNNER_TEMP/eval/nn.bin" --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
+          samples=(); case ${{ matrix.spec }} in ka2_*) samples=(--samples nnue-wasm-compiler/specs/ka2.samples) ;; esac
+          nnue-wasm-compiler/target/release/nnue-wasm-compiler nnue-wasm-compiler/specs/${{ matrix.spec }}.nnue \
+            --net "$RUNNER_TEMP/eval/nn.bin" "${samples[@]}" \
+            --target simd128 --namespace nnue_wasm_net -o "$RUNNER_TEMP/generated/nnue_wasm_net.h"
           make -C "$RUNNER_TEMP/yaneuraou/source" -j"$(nproc)" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
-            YANEURAOU_EDITION=YANEURAOU_ENGINE_SFNN_ka2_${{ matrix.width }}_8_64_progress8 \
+            YANEURAOU_EDITION=YANEURAOU_ENGINE_${{ matrix.edition }} \
             TARGET="$RUNNER_TEMP/yaneuraou.js" EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 \
             EXTRA_CPPFLAGS="-DUSE_NNUE_WASM -DNNUE_WASM_VERIFY -I$RUNNER_TEMP/generated -I$PWD/integrations/yaneuraou/include -I$PWD/nnue-wasm-runtime/include"
-      - run: node integrations/yaneuraou/self_play.js "$RUNNER_TEMP" "$RUNNER_TEMP/eval" 10
+      - run: node --max-old-space-size=6144 integrations/yaneuraou/self_play.js "$RUNNER_TEMP" "$RUNNER_TEMP/eval" 10

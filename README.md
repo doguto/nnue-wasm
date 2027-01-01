@@ -37,8 +37,11 @@ affine 1
 
 ```sh
 nnue-wasm-compiler nnue-wasm-compiler/specs/ka2_2048_8_64.nnue \
-    --net nn.bin --target simd128 --namespace net -o net.h
+    --net nn.bin --samples nnue-wasm-compiler/specs/ka2.samples \
+    --target simd128 --namespace net -o net.h
 ```
+
+`--samples` は任意。局面の特徴番号を渡すと、評価値を変えずに 0 の入力をまとめて飛ばせる並びにする。
 
 | `--target` | 必要な環境 |
 | --- | --- |
@@ -68,14 +71,44 @@ stack.pop();
 
 やねうら王への組み込みは [`integrations/yaneuraou/`](integrations/yaneuraou/) にある。
 
+## 対応する評価関数
+
+| 定義 | 評価関数 |
+| --- | --- |
+| `halfkp_256_32_32` | 水匠5、Háo、Haojian、COCO、tanuki-（WCSC29〜電竜戦3） |
+| `halfkp_512_8_64` | 振電3、水匠10 |
+| `halfkp_512_8_96` | tanuki- WCSC35 |
+| `halfkp_768_16_64` | AobaNNUE、水匠10beta |
+| `halfkp_1024_8_32` | Lí、tanuki- WCSC32 |
+| `halfkp_1024_8_64` | 水匠11α、tanuki- WCSC34 |
+| `halfkpvm_256_32_32` | tanuki- 電竜戦2 |
+| `halfkpe9_256_32_32` | HalfKPE9（tttak）、BURNING BRIDGES |
+| `kp_256_32_32` | 魚沼産やねうら王、SuishoPetite |
+| `halfka2_1024_8_64` | つようら王11 |
+| `ka2_2048_8_64`、`ka2_4096_8_64` | つようら王11micro、mini |
+| `halfka2_1024_7_64` | 水匠11、水匠11Plus |
+| `halfkahm2_1536_15_32` | 水匠11β |
+| `halfk*_512_8_64*` | tatara のサンプル |
+
+これ以外の大きさは、定義を書けば使える。
+
 ## 速度
 
-やねうら王の Wasm 版に組み込んだときの探索速度（`simd128`、1 スレッド、深さ固定、Node.js 22、Xeon 2.3GHz、中央値）。
+同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64 と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
 
-| ネットワーク | やねうら王 | nnue-wasm | 比 |
-| --- | --- | --- | --- |
-| つようら王11mini（4096） | 137k nps | 341k nps | 2.5 倍 |
-| つようら王11micro（2048） | 219k nps | 422k nps | 1.9 倍 |
+差分計算と推論を合わせた、評価 1 回の時間。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/evaluation-dark.svg">
+  <img alt="評価 1 回の時間" src="benchmarks/results/evaluation-light.svg">
+</picture>
+
+やねうら王に組み込んだときの探索速度。`relaxed` でも `simd128` でも、元の 1.3〜1.4 倍になる。
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
+  <img alt="探索速度" src="benchmarks/results/search-light.svg">
+</picture>
 
 ## テスト
 

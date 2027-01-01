@@ -1,0 +1,38 @@
+{
+  "cpu": "unknown",
+  "arch": "arm64",
+  "node": "v24.24.0",
+  "evaluation": {
+    "micro": {
+      "nnue-wasm-relaxed": 2146,
+      "nnue-wasm-simd128": 2312,
+      "yaneuraou-relaxed": 2366,
+      "yaneuraou": 3759,
+      "haitaka": 2622,
+      "ahoshogi": 3353
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 3869,
+      "nnue-wasm-simd128": 4067,
+      "yaneuraou-relaxed": 4324,
+      "yaneuraou": 6378,
+      "chinpansy": 5955,
+      "haitaka": 4750,
+      "ahoshogi": 6426
+    }
+  },
+  "search": {
+    "micro": {
+      "nnue-wasm-relaxed": 363526,
+      "nnue-wasm-simd128": 353131,
+      "yaneuraou-relaxed": 314197,
+      "yaneuraou": 253744
+    },
+    "mini": {
+      "nnue-wasm-relaxed": 252175,
+      "nnue-wasm-simd128": 246160,
+      "yaneuraou-relaxed": 212026,
+      "yaneuraou": 177732
+    }
+  }
+}

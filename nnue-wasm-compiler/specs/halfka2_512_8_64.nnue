@@ -1,0 +1,10 @@
+network halfka2_512_8_64
+features 131949 active 40
+transformer 512
+clip shift 0
+stacks 1
+affine 8
+clip shift 6
+affine 64
+clip shift 6
+affine 1

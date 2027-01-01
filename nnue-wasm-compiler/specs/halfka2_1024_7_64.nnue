@@ -1,0 +1,10 @@
+network halfka2_1024_7_64
+features 131949 active 40
+transformer 1024
+pairwise_mul clamp 127 shift 7
+stacks 9
+affine 8 shortcut
+sqr_concat_clip shift 6
+affine 64
+clip shift 6
+affine 1
