@@ -77,8 +77,7 @@ struct InputFeatures {
 
     static bool needs_refresh(Change change, int perspective) { return Indices::needs_refresh(*change, Color(perspective)); }
 
-    // Most features of HalfKPE9 change along with the attacks.
-    static constexpr int kBuckets = Indices::kDependsOnKing && !kUseHalfKPE9 ? SQ_NB : 0;
+    static constexpr int kBuckets = Indices::kDependsOnKing ? SQ_NB : 0;
     static int bucket(const Position& pos, int perspective) { return pos.square<KING>(Color(perspective)); }
 
     template<typename List>
