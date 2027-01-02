@@ -54,6 +54,19 @@ struct ToyFeatures {
 struct BucketedFeatures : ToyFeatures {
     static constexpr int kBuckets = 2;
     static int bucket(const Board& b, int perspective) { return b.king[perspective]; }
+
+    struct Snapshot {
+        Board board;
+        void take(const Board& b, int) { board = b; }
+        template<typename List> void difference(const Board& b, int perspective, List& removed, List& added) {
+            for (int i = 0; i < 4; ++i)
+                if (board.piece[i] != b.piece[i]) {
+                    removed.push(index(board.piece[i], b.king[perspective]));
+                    added.push(index(b.piece[i], b.king[perspective]));
+                }
+            board = b;
+        }
+    };
 };
 
 template<typename Features>

@@ -45,6 +45,11 @@ class OwnedStorage {
 //   static constexpr int kBuckets;
 //   static int bucket(const Position&, int perspective);
 //     A refresh starts from the last one of the same bucket, where most features are the same.
+//   struct Snapshot {  // everything that active() depends on, for a given bucket
+//       void take(const Position&, int perspective);
+//       void difference(const Position&, int perspective, FeatureList<kMaxActive>& removed, FeatureList<kMaxActive>& added);
+//   };
+//     difference() goes from the snapshot to the position, and takes a new snapshot as well.
 // Storage:  int16_t* values(int frame, int perspective), Net::kWidth values aligned to 16 bytes for MaxPly + 1 frames.
 template<typename Net, typename Features, int MaxPly, typename Storage = OwnedStorage<Net, MaxPly + 1>>
 class AccumulatorStack {
@@ -58,7 +63,8 @@ class AccumulatorStack {
         top_ = 0;
         frames_[0].view[0] = frames_[0].view[1] = nullptr;
         // The weights may have changed.
-        for (int i = 0; i < 2 * kBuckets; ++i) cache_[i].active.size = 0;
+        if constexpr (kBuckets != 0)
+            for (int i = 0; i < 2 * kBuckets; ++i) cache_[i].valid = false;
     }
 
     // The returned change must describe the move before the next evaluate().
@@ -118,50 +124,41 @@ class AccumulatorStack {
     static constexpr int buckets(...) { return 0; }
     static constexpr int kBuckets = buckets<Features>(nullptr);
 
-    struct CacheEntry {
+    template<typename F, int Buckets>
+    struct Entry {
         alignas(64) int16_t values[Net::kWidth];
-        FeatureList<Features::kMaxActive> active;
+        typename F::Snapshot snapshot;
+        bool valid;
     };
+    template<typename F>
+    struct Entry<F, 0> {};
+    using CacheEntry = Entry<Features, kBuckets>;
 
     void refresh(const typename Net::Weights& weights, const Position& position, int perspective) {
-        FeatureList<Features::kMaxActive> active;
-        Features::active(position, perspective, active);
         int16_t* values = storage_.values(top_, perspective);
         frames_[top_].view[perspective] = values;
         if constexpr (kBuckets == 0) {
-            Net::refresh(weights, values, active.values, active.size);
+            refresh_all(weights, position, perspective, values);
         } else {
             CacheEntry& entry = cache_[2 * Features::bucket(position, perspective) + perspective];
             FeatureList<Features::kMaxActive> removed, added;
-            difference(entry.active, active, removed, added);
-            if (removed.size + added.size < active.size)
+            if (entry.valid) entry.snapshot.difference(position, perspective, removed, added);
+            else entry.snapshot.take(position, perspective);
+            if (entry.valid && removed.size + added.size < Features::kMaxActive)
                 Net::update(weights, entry.values, values, removed.values, removed.size, added.values, added.size);
             else
-                Net::refresh(weights, values, active.values, active.size);
+                refresh_all(weights, position, perspective, values);
             std::copy(values, values + Net::kWidth, entry.values);
-            entry.active = active;
+            entry.valid = true;
         }
     }
 
-    // Features with the same hash may be both removed and added, which changes nothing.
-    template<typename List>
-    void difference(const List& from, const List& to, List& removed, List& added) {
-        bool kept[Features::kMaxActive] = {};
-        for (int i = 0; i < from.size; ++i) position_[from.values[i] % kHashes] = uint8_t(i);
-        for (int i = 0; i < to.size; ++i) {
-            const int at = position_[to.values[i] % kHashes];
-            if (at < from.size && from.values[at] == to.values[i] && !kept[at])
-                kept[at] = true;
-            else
-                added.push(int(to.values[i]));
-        }
-        for (int i = 0; i < from.size; ++i)
-            if (!kept[i]) removed.push(int(from.values[i]));
+    void refresh_all(const typename Net::Weights& weights, const Position& position, int perspective, int16_t* values) {
+        FeatureList<Features::kMaxActive> active;
+        Features::active(position, perspective, active);
+        Net::refresh(weights, values, active.values, active.size);
     }
 
-    static_assert(Features::kMaxActive <= 256);
-    static constexpr int kHashes = 2048;
-    uint8_t position_[kHashes] = {};  // entries of earlier lists are left in place
     std::unique_ptr<CacheEntry[]> cache_{new CacheEntry[2 * kBuckets]};
     Storage storage_;
     std::unique_ptr<Frame[]> frames_;

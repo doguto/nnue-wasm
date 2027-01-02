@@ -125,6 +125,9 @@ impl Emitter<'_> {
             line!(self, 2, "std::vector<Wide> wide;");
         }
         line!(self, 2, "alignas(64) Stack stacks[kStacks];");
+        if self.simd {
+            line!(self, 2, "alignas(16) int16_t ones[8];");
+        }
         line!(self, 1, "}};\n");
     }
 
@@ -170,6 +173,9 @@ impl Emitter<'_> {
         line!(self, 1, "}}\n");
         line!(self, 1, "static void pack(const nnue_wasm::RawNetwork& raw, Weights& w) {{");
         line!(self, 2, "for (int u = 0; u < kWidth; ++u) w.ft_biases[u] = raw.ft_biases[unit(u)];");
+        if self.simd {
+            line!(self, 2, "std::fill(std::begin(w.ones), std::end(w.ones), 1);");
+        }
         line!(self, 2, "for (int s = 0; s < kStacks; ++s) {{");
         for (affine, (i, l)) in self.spec.affines().enumerate() {
             line!(self, 3, "{{");
@@ -363,6 +369,9 @@ impl Emitter<'_> {
         line!(self, 2, "alignas(16) uint8_t input[{}];", sparse.inputs);
         line!(self, 2, "uint16_t nonzero[{}];", sparse.inputs / 4 + 8);
         line!(self, 2, "int count = 0;");
+        // V8 builds a constant again at every use in a loop, but keeps a loaded value in a register.
+        line!(self, 2, "const v128_t ones = wasm_v128_load(w.ones);");
+        line!(self, 2, "const v128_t step = wasm_i16x8_shl(ones, 3);");
         line!(self, 2, "v128_t base = wasm_i16x8_const_splat(0);");
         line!(self, 2, "for (int side = 0; side < 2; ++side) {{");
         line!(self, 3, "const int16_t* a = side ? other : own;");
@@ -383,7 +392,7 @@ impl Emitter<'_> {
                 for (unsigned half : {mask & 0xff, mask >> 8}) {
                     wasm_v128_store(nonzero + count, wasm_i16x8_add(base, wasm_v128_load(kSetBits[half].data())));
                     count += __builtin_popcount(half);
-                    base = wasm_i16x8_add(base, wasm_i16x8_const_splat(8));
+                    base = wasm_i16x8_add(base, step);
                 }
             }
         }
@@ -454,7 +463,7 @@ impl Emitter<'_> {
         let pairs: Vec<String> =
             products.chunks(2).map(|pair| format!("wasm_i16x8_add({})", pair.join(", "))).collect();
         let sum = if pairs.len() == 2 { format!("wasm_i16x8_add({})", pairs.join(", ")) } else { pairs[0].clone() };
-        format!("{acc} = wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8({sum}, wasm_i16x8_const_splat(1)));")
+        format!("{acc} = wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8({sum}, ones));")
     }
 
     fn sparse_affine(&mut self, l: &Layer) -> Vec<String> {
