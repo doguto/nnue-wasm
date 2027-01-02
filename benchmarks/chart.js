@@ -15,6 +15,16 @@ const LABELS = {
   haitaka: 'haitaka-variants',
   ahoshogi: 'ahoshogi',
 };
+const NETWORKS = {
+  mini: 'つようら王11mini (4096)',
+  micro: 'つようら王11micro (2048)',
+  'tanuki-wcsc33': 'tanuki- WCSC33 (1024)',
+  suisho5: '水匠5 (256)',
+  'tanuki-denryu2': 'tanuki- 電竜戦2 (256)',
+  halfkpe9: 'HalfKPE9 (256)',
+  kp: 'K-P (256)',
+};
+const median = (samples) => [...samples].sort((a, b) => a - b)[samples.length >> 1];
 const THEMES = {
   light: { surface: '#ffffff', text: '#191919', muted: '#666666', axis: '#c2c2c2', own: '#257de0', other: '#b4b4b4' },
   dark: { surface: '#191919', text: '#efefef', muted: '#9c9c9c', axis: '#474747', own: '#338ced', other: '#6a6a6a' },
@@ -26,15 +36,18 @@ const ROW = 26;
 const HEADER = 34;
 
 function draw({ metric, unit, better, format }, theme) {
-  const panels = results.map((result) =>
-    ['mini', 'micro'].map((network) => ({
-      title: `${network === 'mini' ? 4096 : 2048} · ${result.arch}`,
-      bars: Object.entries(result[metric][network]).sort((a, b) => (better === 'lower' ? a[1] - b[1] : b[1] - a[1])),
+  // A row for every network, a column for every machine.
+  const panels = Object.keys(NETWORKS).map((network) =>
+    results.map((result) => ({
+      title: `${NETWORKS[network]} · ${result.arch}`,
+      bars: Object.entries(result[metric][network])
+        .map(([name, samples]) => [name, median(samples)])
+        .sort((a, b) => (better === 'lower' ? a[1] - b[1] : b[1] - a[1])),
     })));
-  const max = Math.max(...panels.flat().flatMap((panel) => panel.bars.map((bar) => bar[1])));
   const body = [`<text x="0" y="16" fill="${theme.muted}">${unit}, ${better} is better</text>`];
   let top = 30;
   for (const row of panels) {
+    const max = Math.max(...row.flatMap((panel) => panel.bars.map((bar) => bar[1])));
     row.forEach(({ title, bars }, column) => {
       const left = column * (PANEL + 20);
       const axis = left + LABEL;

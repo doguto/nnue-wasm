@@ -9,6 +9,7 @@ NNUE（差分更新できる評価関数ネットワーク）を WebAssembly SIM
 | `nnue-wasm-compiler/` | Rust 製のコマンド。ネットワークの定義と重みから、専用の C++ ヘッダー（wasm SIMD intrinsics）を生成する |
 | `nnue-wasm-runtime/` | アキュムレータの差分更新と `nn.bin` の読み込みを行う C++17 のヘッダーオンリーライブラリ |
 | `integrations/yaneuraou/` | やねうら王への組み込み |
+| `example/` | つようら王11micro をブラウザと Node.js で動かす例 |
 
 ## ビルド
 
@@ -94,7 +95,7 @@ stack.pop();
 
 ## 速度
 
-同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64（Xeon 6975P-C）と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
+同じ評価関数を動かす Wasm の実装と、7 種の評価関数で比べた。GitHub Actions の x64（Xeon 6975P-C）と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
 
 差分計算と推論を合わせた、評価 1 回の時間。
 
@@ -103,7 +104,12 @@ stack.pop();
   <img alt="評価 1 回の時間" src="benchmarks/results/evaluation-light.svg">
 </picture>
 
-やねうら王に組み込んだときの探索速度。`relaxed` で元の 1.5〜1.7 倍、`simd128` で約 1.4 倍になる。
+やねうら王に組み込んだときの探索速度。探索するノード数は変わらない。同じ命令を使うやねうら王との比は次のとおり。幅 256 の HalfKP、HalfKP_vm、KP では、arm64 の `simd128` を除いて 1.04〜1.07 倍にとどまる。
+
+| | x64 | arm64 |
+| --- | --- | --- |
+| `relaxed` | 1.05〜1.47 倍 | 1.05〜1.32 倍 |
+| `simd128` | 1.04〜1.39 倍 | 1.30〜1.52 倍 |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">

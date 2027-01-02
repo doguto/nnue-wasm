@@ -15,7 +15,6 @@ concurrency:
 env:
   RUSTUP_TOOLCHAIN: 1.100.1
   EMSDK_VERSION: 7.0.5
-  NETWORK_URL: https://image.nari-note.com/engine/20261201-a572de4
 
 jobs:
   build:
@@ -31,11 +30,8 @@ jobs:
           "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
       - name: Download the networks
         run: |
-          for network in micro mini; do
-            for file in nn.bin progress.bin; do
-              curl -fsSL --retry 3 --create-dirs -o "$RUNNER_TEMP/networks/$network/$file" "$NETWORK_URL/tsuyouraou-$network/$file"
-            done
-          done
+          command -v 7z || (sudo apt-get update -qq && sudo apt-get install -qq -y 7zip)
+          benchmarks/download.sh "$RUNNER_TEMP/networks"
       - run: benchmarks/build.sh "$RUNNER_TEMP/networks" "$RUNNER_TEMP/bench"
         env:
           EMSDK: ${{ runner.temp }}/emsdk
@@ -44,9 +40,7 @@ jobs:
         with:
           name: build
           retention-days: 1
-          path: |
-            ${{ runner.temp }}/bench
-            ${{ runner.temp }}/networks
+          path: ${{ runner.temp }}/bench
 
   run:
     needs: build
@@ -57,7 +51,7 @@ jobs:
           - { arch: x64, runner: ubuntu-24.04 }
           - { arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,9 +61,51 @@ jobs:
         with:
           name: build
           path: ${{ runner.temp }}/build
-      - run: node benchmarks/run.js "$RUNNER_TEMP/build/bench" "$RUNNER_TEMP/build/networks" "${{ matrix.arch }}.json"
+      - name: Download the networks
+        run: |
+          command -v 7z || (sudo apt-get update -qq && sudo apt-get install -qq -y 7zip)
+          benchmarks/download.sh "$RUNNER_TEMP/networks"
+      - run: node benchmarks/run.js "$RUNNER_TEMP/build" "$RUNNER_TEMP/networks" "${{ matrix.arch }}.json"
       - run: echo "::notice title=${{ matrix.arch }}.json::$(jq -c . "${{ matrix.arch }}.json")"
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.arch }}
           path: ${{ matrix.arch }}.json
+
+  browsers:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x64, arm64]
+        browser: [chromium, firefox, webkit]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    timeout-minutes: 90
+    env:
+      RESULT: ${{ matrix.arch }}-${{ matrix.browser }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: build
+          path: ${{ runner.temp }}/build
+      - name: Download the networks
+        run: |
+          command -v 7z || (sudo apt-get update -qq && sudo apt-get install -qq -y 7zip)
+          benchmarks/download.sh "$RUNNER_TEMP/networks"
+      - name: Install the browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps ${{ matrix.browser }}
+          echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
+      - run: node benchmarks/run.js "$RUNNER_TEMP/build" "$RUNNER_TEMP/networks" "$RESULT.json" 5
+        env:
+          BROWSER: ${{ matrix.browser }}
+      - run: echo "::notice title=$RESULT.json::$(jq -c . "$RESULT.json")"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.RESULT }}
+          path: ${{ env.RESULT }}.json

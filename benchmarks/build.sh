@@ -47,31 +47,31 @@ open(path, "w", encoding="utf-8", newline="").write(text)
 PY
 
 cargo build --quiet --locked --release --manifest-path "$root/nnue-wasm-compiler/Cargo.toml"
-for network in micro:2048 mini:4096; do
+while read -r network _ spec samples; do
   for target in simd128 relaxed; do
-    mkdir -p "$work/generated/${network%:*}-$target"
-    "$root/nnue-wasm-compiler/target/release/nnue-wasm-compiler" "$root/nnue-wasm-compiler/specs/ka2_${network#*:}_8_64.nnue" \
-      --net "$networks/${network%:*}/nn.bin" --samples "$root/nnue-wasm-compiler/specs/ka2.samples" \
-      --target "$target" --namespace nnue_wasm_net -o "$work/generated/${network%:*}-$target/nnue_wasm_net.h" > /dev/null
+    mkdir -p "$work/generated/$network-$target"
+    "$root/nnue-wasm-compiler/target/release/nnue-wasm-compiler" "$root/nnue-wasm-compiler/specs/$spec.nnue" \
+      --net "$networks/$network/nn.bin" --samples "$root/nnue-wasm-compiler/specs/$samples.samples" \
+      --target "$target" --namespace nnue_wasm_net -o "$work/generated/$network-$target/nnue_wasm_net.h" > /dev/null 2>&1
   done
-done
+done < "$here/networks.txt"
 
-# build_yaneuraou <evaluate|search> <variant> <network> <width>
+# build_yaneuraou <variant> <network> <edition>
 build_yaneuraou() {
-  local name="$1-$2-$3" flags
+  local name="$1-$2" flags
   # YaneuraOu links with STRICT, which ignores these. Without noExitRuntime the runtime exits before the search ends.
   local link="-sINCOMING_MODULE_JS_API=print,printErr,postRun,wasmBinary,locateFile,mainScriptUrlOrBlob,noExitRuntime"
   # The options that YaneuraOu recommends for speed. They are off by default.
   flags="-DUSE_LAZY_EVALUATE=4 -DUSE_FINNY_TABLES -DUSE_FINNY_RESET"
-  case "$2" in
-    nnue-wasm-*) flags="-DUSE_LAZY_EVALUATE=4 -DUSE_NNUE_WASM -I$work/generated/$3-${2#nnue-wasm-} -I$root/integrations/yaneuraou/include -I$root/nnue-wasm-runtime/include" ;;
+  case "$1" in
+    nnue-wasm-*) flags="-DUSE_LAZY_EVALUATE=4 -DUSE_NNUE_WASM -I$work/generated/$2-${1#nnue-wasm-} -I$root/integrations/yaneuraou/include -I$root/nnue-wasm-runtime/include" ;;
   esac
-  case "$2" in
+  case "$1" in
     *-relaxed) flags="$flags -mrelaxed-simd" ;;
   esac
   mkdir -p "$out/$name" "$work/objects/$name"
   if ! PATH="$EMSDK/upstream/emscripten:$PATH" make -C "$yaneuraou/source" tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3 \
-    YANEURAOU_EDITION="YANEURAOU_ENGINE_SFNN_ka2_$4_8_64_progress8" OBJDIR="$work/objects/$name" TARGET="$out/$name/yaneuraou.js" \
+    YANEURAOU_EDITION="YANEURAOU_ENGINE_$3" OBJDIR="$work/objects/$name" TARGET="$out/$name/yaneuraou.js" \
     EM_EXPORT_NAME=YaneuraOu EM_INITIAL_MEMORY_SIZE=167772160 EXTRA_CPPFLAGS="$flags" EXTRA_LDFLAGS="$link" > "$work/$name.log" 2>&1; then
     tail -n 30 "$work/$name.log" >&2
     return 1
@@ -81,13 +81,14 @@ export -f build_yaneuraou
 export EMSDK out work root yaneuraou
 
 # The parallel builds share these headers.
-for width in 2048 4096; do
-  (cd "$yaneuraou/source" && python3 ../tools/build/nnue_arch_gen.py "SFNN_ka2_${width}_8_64_progress8" nnue/architectures > /dev/null)
-done
-for mode in evaluate search; do
+while read -r _ edition _; do
+  case "$edition" in
+    SFNN_* | NNUE_halfkp_*) (cd "$yaneuraou/source" && python3 ../tools/build/nnue_arch_gen.py "$edition" nnue/architectures > /dev/null) ;;
+  esac
+done < "$here/networks.txt"
+while read -r network edition _; do
   for variant in yaneuraou yaneuraou-relaxed nnue-wasm-simd128 nnue-wasm-relaxed; do
-    echo "$mode $variant micro 2048"
-    echo "$mode $variant mini 4096"
+    echo "$variant $network $edition"
   done
-done > "$work/list"
+done < "$here/networks.txt" > "$work/list"
 xargs -P "$jobs" -L 1 bash -c 'build_yaneuraou "$@"' _ < "$work/list"

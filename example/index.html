@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>つようら王 wasm</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f6f5f2, #17181a); --ink: light-dark(#1b1b1b, #ececec); --sub: light-dark(#6a6a6a, #a0a0a0); --line: light-dark(#d5d2ca, #3a3c40); --wood: light-dark(#f0d9a4, #b9955a); --mark: light-dark(#e3a24a, #e0b060); --main: light-dark(#1f5fbf, #6ea4f2); }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; }
+  main { display: grid; grid-template-columns: minmax(0, 480px) minmax(0, 360px); gap: 24px; justify-content: center; }
+  @media (max-width: 760px) { main { grid-template-columns: minmax(0, 480px); } }
+  button, select { font: inherit; color: inherit; }
+  #board { display: grid; grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr)); aspect-ratio: 10 / 11; background: var(--wood); border: 2px solid #3b2a10; color: #1b1b1b; }
+  #board button { border: 0; border-right: 1px solid #3b2a1080; border-bottom: 1px solid #3b2a1080; padding: 0; background: none; color: inherit; font: 600 clamp(18px, 5.4vw, 29px)/1 "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif; cursor: pointer; }
+  #board button.white span { display: inline-block; transform: rotate(180deg); }
+  #board button.promoted { color: #b3261e; }
+  #board button.last { background: #e3a24a80; }
+  #board button.selected, .hand button.selected { background: var(--mark); color: #1b1b1b; }
+  #board button.target { box-shadow: inset 0 0 0 3px #1f5fbf; }
+  .hand { display: flex; gap: 4px; min-height: 40px; align-items: center; padding: 4px 0; }
+  .hand button { min-width: 36px; height: 32px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+  .controls button, .controls select { height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
+  .controls button[aria-pressed="true"] { background: var(--main); border-color: var(--main); color: light-dark(#fff, #10131a); }
+  button:disabled { opacity: .45; cursor: default; }
+  :focus-visible { outline: 2px solid var(--main); outline-offset: 1px; }
+  #score { font-size: 40px; font-weight: 700; line-height: 1.2; margin-top: 16px; font-variant-numeric: tabular-nums; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 16px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+  dt { color: var(--sub); } dd { margin: 0; }
+  #pv { min-height: 4.5em; }
+  dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); }
+  dialog::backdrop { background: #0006; }
+</style>
+<main>
+  <div>
+    <div class="hand" id="hand-white"></div>
+    <div id="board"></div>
+    <div class="hand" id="hand-black"></div>
+  </div>
+  <div>
+    <div class="controls">
+      <button id="analyze" aria-pressed="false">解析</button>
+      <button id="play">AIが指す</button>
+      <button id="undo">1手戻す</button>
+      <button id="reset">初期局面</button>
+      <select id="opponent" aria-label="AIの手番"><option value="">AIの手番なし</option><option value="w">AIが後手</option><option value="b">AIが先手</option></select>
+      <select id="target" aria-label="SIMD"><option>relaxed</option><option>simd128</option></select>
+    </div>
+    <div id="score">–</div>
+    <dl><dt>深さ</dt><dd id="depth">–</dd><dt>ノード数</dt><dd id="nodes">–</dd><dt>NPS</dt><dd id="nps">–</dd></dl>
+    <div id="pv"></div>
+  </div>
+</main>
+<dialog id="promotion"><form method="dialog" class="controls"><button value="+">成る</button><button value="-">成らない</button></form></dialog>
+<script>
+const $ = (id) => document.getElementById(id);
+const KANJI = { P: '歩', L: '香', N: '桂', S: '銀', G: '金', B: '角', R: '飛', K: '玉', '+P': 'と', '+L': '杏', '+N': '圭', '+S': '全', '+B': '馬', '+R': '龍' };
+const MOVE_TIME = 1000;
+
+// (module (func (result v128) (i8x16.relaxed_swizzle (i8x16.splat (i32.const 1)) (i8x16.splat (i32.const 2)))))
+const RELAXED_SIMD = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 15, 1, 13, 0, 65, 1, 253, 15, 65, 2, 253, 15, 253, 128, 2, 11]);
+
+let engine = null;
+let waiting = null;  // { prefix, lines, resolve }
+let moves = [];
+let legal = [];
+let board = {};  // square or "P*" (black) / "p*" (white) -> piece or count
+let turn = 'b';
+let selected = null;
+let searching = null;  // resolves with the line of bestmove
+
+function receive(line) {
+  if (line.startsWith('info depth')) showInfo(line);
+  if (!waiting) return;
+  waiting.lines.push(line);
+  if (line.startsWith(waiting.prefix)) {
+    const { lines, resolve } = waiting;
+    waiting = null;
+    resolve(lines);
+  }
+}
+
+// Only one request at a time.
+let queue = Promise.resolve();
+const exclusive = (task) => (queue = queue.then(task).catch((error) => { $('pv').textContent = String(error); }));
+
+function ask(commands, prefix) {
+  return new Promise((resolve) => {
+    waiting = { prefix, lines: [], resolve };
+    for (const command of commands) engine.postMessage(command);
+  });
+}
+
+async function load(target) {
+  engine?.terminate();
+  const base = `wasm/${target}/`;
+  await new Promise((resolve, reject) => {
+    const script = document.createElement('script');
+    script.src = `${base}yaneuraou.js`;
+    script.onload = resolve;
+    script.onerror = () => reject(new Error(script.src));
+    document.head.append(script);
+  });
+  const files = await Promise.all(['nn.bin', 'progress.bin'].map(async (name) => {
+    const response = await fetch(`eval/${name}`);
+    if (!response.ok) throw new Error(response.url);
+    return [name, new Uint8Array(await response.arrayBuffer())];
+  }));
+  engine = await YaneuraOu({ mainScriptUrlOrBlob: `${base}yaneuraou.js`, locateFile: (file) => base + file });
+  engine.FS.mkdir('/eval');
+  for (const [name, data] of files) engine.FS.writeFile(`/eval/${name}`, data);
+  engine.addMessageListener(receive);
+  const options = { Threads: 1, USI_Hash: 64, USI_OwnBook: false, BookFile: 'no_book', EvalDir: '/eval', FV_SCALE: 24 };
+  await ask([...Object.entries(options).map(([name, value]) => `setoption name ${name} value ${value}`), 'isready'], 'readyok');
+}
+
+const position = () => `position startpos${moves.length ? ` moves ${moves.join(' ')}` : ''}`;
+
+// isready puts the engine back to the initial position, so a search sends the position again.
+async function update() {
+  const lines = await ask([position(), 'd', 'moves', 'isready'], 'readyok');
+  const sfen = lines.map((line) => line.match(/(\S+\/\S+) ([bw]) (\S+) \d+/)).find(Boolean);
+  parse(sfen[1], sfen[3]);
+  turn = sfen[2];
+  legal = lines.flatMap((line) => line.split(' ')).filter((word) => /^([1-9][a-i]|[PLNSGBR]\*)[1-9][a-i]\+?$/.test(word));
+  selected = null;
+  draw();
+}
+
+function parse(squares, hands) {
+  board = {};
+  squares.split('/').forEach((row, y) => {
+    let file = 9;
+    for (const [piece] of row.matchAll(/\+?[A-Za-z]|\d/g)) {
+      if (/\d/.test(piece)) file -= Number(piece);
+      else board[`${file--}${'abcdefghi'[y]}`] = piece;
+    }
+  });
+  for (const [, count, piece] of hands.matchAll(/(\d*)([A-Za-z])/g)) board[`${piece}*`] = Number(count || 1);
+}
+
+const isWhite = (piece) => piece !== piece.toUpperCase();
+const name = (piece) => KANJI[piece.toUpperCase()];
+
+function draw() {
+  const targets = new Set(legal.filter((move) => selected && move.startsWith(selected.toUpperCase().endsWith('*') ? selected.toUpperCase() : selected)).map((move) => move.slice(2, 4)));
+  const last = moves.at(-1)?.slice(2, 4);
+  $('board').replaceChildren(...[...'abcdefghi'].flatMap((rank) => [9, 8, 7, 6, 5, 4, 3, 2, 1].map((file) => {
+    const square = `${file}${rank}`;
+    const piece = board[square];
+    const button = document.createElement('button');
+    button.dataset.square = square;
+    button.setAttribute('aria-label', `${file}${'一二三四五六七八九'['abcdefghi'.indexOf(rank)]}${piece ? name(piece) : ''}`);
+    if (piece) {
+      const label = document.createElement('span');
+      label.textContent = name(piece);
+      button.append(label);
+      button.classList.toggle('white', isWhite(piece));
+      button.classList.toggle('promoted', piece.startsWith('+'));
+    }
+    button.classList.toggle('last', square === last);
+    button.classList.toggle('selected', square === selected);
+    button.classList.toggle('target', targets.has(square));
+    button.onclick = () => choose(square);
+    return button;
+  })));
+  for (const [id, pieces] of [['hand-black', 'RBGSNLP'], ['hand-white', 'rbgsnlp']]) {
+    $(id).replaceChildren(...[...pieces].filter((piece) => board[`${piece}*`]).map((piece) => {
+      const button = document.createElement('button');
+      const count = board[`${piece}*`];
+      button.textContent = name(piece) + (count > 1 ? count : '');
+      button.classList.toggle('selected', selected === `${piece}*`);
+      button.onclick = () => choose(`${piece}*`);
+      return button;
+    }));
+  }
+  $('undo').disabled = $('reset').disabled = moves.length === 0;
+  $('play').disabled = legal.length === 0;
+}
+
+async function choose(square) {
+  const from = selected?.endsWith('*') ? selected.toUpperCase() : selected;
+  const candidates = from ? legal.filter((move) => move.startsWith(from + square)) : [];
+  if (candidates.length) {
+    let move = candidates[0];
+    if (candidates.length > 1) {
+      $('promotion').returnValue = '';
+      $('promotion').showModal();
+      await new Promise((resolve) => $('promotion').addEventListener('close', resolve, { once: true }));
+      const choice = $('promotion').returnValue;
+      if (!choice) {
+        selected = null;
+        return draw();
+      }
+      move = from + square + (choice === '+' ? '+' : '');
+    }
+    return change(() => moves.push(move));
+  }
+  const piece = square.endsWith('*') ? square[0] : board[square];
+  selected = piece && square !== selected && isWhite(piece) === (turn === 'w') ? square : null;
+  draw();
+}
+
+// USI moves to Japanese notation, from the current position.
+function notation(line) {
+  const pieces = { ...board };
+  let black = turn === 'b';
+  return line.map((move) => {
+    const to = move.slice(2, 4);
+    const piece = move[1] === '*' ? move[0] : pieces[move.slice(0, 2)];
+    if (!piece) return move;
+    delete pieces[move.slice(0, 2)];
+    pieces[to] = move.endsWith('+') ? `+${piece}` : piece;
+    const text = `${black ? '▲' : '△'}${'１２３４５６７８９'[to[0] - 1]}${'一二三四五六七八九'['abcdefghi'.indexOf(to[1])]}${name(piece)}${move.endsWith('+') ? '成' : ''}${move[1] === '*' ? '打' : ''}`;
+    black = !black;
+    return text;
+  }).join(' ');
+}
+
+function showInfo(line) {
+  const number = (key) => Number(line.match(new RegExp(` ${key} (\\d+)`))?.[1] ?? 0).toLocaleString();
+  const score = line.match(/ score (cp|mate) ([+-]?\d+)/);
+  const pv = line.match(/ pv (.+)/);
+  if (!score || !pv) return;
+  const value = Number(score[2]) * (turn === 'b' ? 1 : -1);
+  $('score').textContent = (score[1] === 'mate' ? '詰み ' : '') + (value > 0 ? '+' : '') + value;
+  $('depth').textContent = number('depth');
+  $('nodes').textContent = number('nodes');
+  $('nps').textContent = number('nps');
+  $('pv').textContent = notation(pv[1].split(' '));
+}
+
+const analyzing = () => $('analyze').getAttribute('aria-pressed') === 'true';
+
+function stop() {
+  if (searching) engine.postMessage('stop');
+}
+
+// Changes the position, and continues with what the settings ask for.
+function change(edit) {
+  stop();
+  return exclusive(async () => {
+    await searching;
+    edit?.();
+    await update();
+    if (legal.length && $('opponent').value === turn) return reply();
+    if (legal.length && analyzing()) searching = ask([position(), 'go infinite'], 'bestmove').then(() => { searching = null; });
+  });
+}
+
+async function reply() {
+  const lines = await ask([position(), `go movetime ${MOVE_TIME}`], 'bestmove');
+  const move = lines.at(-1).split(' ')[1];
+  if (!legal.includes(move)) return;
+  moves.push(move);
+  await update();
+  if (legal.length && analyzing()) searching = ask([position(), 'go infinite'], 'bestmove').then(() => { searching = null; });
+}
+
+$('analyze').onclick = () => {
+  $('analyze').setAttribute('aria-pressed', String(!analyzing()));
+  change();
+};
+$('play').onclick = () => {
+  stop();
+  exclusive(async () => {
+    await searching;
+    await reply();
+  });
+};
+$('undo').onclick = () => change(() => moves.splice($('opponent').value && moves.length > 1 ? -2 : -1));
+$('reset').onclick = () => change(() => { moves = []; });
+$('opponent').onchange = () => change();
+$('target').onchange = () => {
+  stop();
+  exclusive(async () => {
+    await searching;
+    await load($('target').value);
+  });
+  change();
+};
+
+draw();
+if (!WebAssembly.validate(RELAXED_SIMD)) {
+  $('target').value = 'simd128';
+  $('target').options[0].disabled = true;
+}
+exclusive(() => load($('target').value));
+change();
+</script>
+</html>

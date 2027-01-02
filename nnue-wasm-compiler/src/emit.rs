@@ -437,19 +437,44 @@ impl Emitter<'_> {
             };
             return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
         }
-        // x64 multiplies and adds pairs of words in one instruction. On arm64 the 8-bit products need fewer.
-        if self.options.cpu == Cpu::X64 {
-            let dot = |acc: String, (weights, input): &(String, String)| {
-                let weights = format!("wasm_i16x8_load8x8({weights} + {})", 8 * v);
-                format!("wasm_i32x4_add({acc}, wasm_i32x4_dot_i16x8({weights}, wasm_i16x8_extend_low_i8x16({input})))")
-            };
-            return format!("{acc} = {};", blocks.iter().fold(acc.to_string(), dot));
-        }
         let half = if v.is_multiple_of(2) { "low" } else { "high" };
         let products = blocks.iter().map(|(weights, input)| {
             format!("wasm_i16x8_extmul_{half}_i8x16(wasm_v128_load({weights} + {}), {input})", v / 2 * 16)
         });
         format!("{acc} = {};", add_products(acc, products))
+    }
+
+    // Without relaxed SIMD, whether to emit the kernels for arm64 and the ones for x64. With both, the CPU decides at
+    // run time.
+    fn simd128_kernels(&self) -> (bool, bool) {
+        (!self.relaxed && self.options.cpu != Cpu::X64, !self.relaxed && self.options.cpu != Cpu::Arm64)
+    }
+
+    // The dot products for x64: SpiderMonkey compiles exactly this sequence to pmaddubsw and pmaddwd. The sums of two
+    // products never saturate, because the inputs are at most 127.
+    fn accumulate_bytes(&mut self, depth: usize, acc: &str, n: usize, (weights, input): &(String, String)) {
+        line!(self, depth, "const v128_t {input}e = wasm_v128_and({input}, wasm_i16x8_const_splat(255));");
+        line!(self, depth, "const v128_t {input}o = wasm_u16x8_shr({input}, 8);");
+        for v in 0..n {
+            line!(self, depth, "{{");
+            line!(self, depth + 1, "const v128_t w = wasm_v128_load({weights} + {});", 16 * v);
+            let even = format!("wasm_i16x8_mul(wasm_i16x8_shr(wasm_i16x8_shl(w, 8), 8), {input}e)");
+            let odd = format!("wasm_i16x8_mul({input}o, wasm_i16x8_shr(w, 8))");
+            let sum = format!("wasm_i32x4_dot_i16x8(wasm_i16x8_add_sat({even}, {odd}), wasm_i16x8_const_splat(1))");
+            line!(self, depth + 1, "{acc}{v} = wasm_i32x4_add({acc}{v}, {sum});");
+            line!(self, depth, "}}");
+        }
+    }
+
+    // The sums of both kinds of kernels.
+    fn simd128_sum(&self, bias: String, arm64: &str, x64: &str, v: usize) -> String {
+        let (on_arm64, on_x64) = self.simd128_kernels();
+        let sum = if on_x64 { format!("wasm_i32x4_add({bias}, {x64}{v})") } else { bias };
+        if on_arm64 {
+            fold(&sum, &format!("{arm64}{}", 2 * v), &format!("{arm64}{}", 2 * v + 1))
+        } else {
+            sum
+        }
     }
 
     // Adds the products of several blocks as words, and widens them once.
@@ -471,12 +496,23 @@ impl Emitter<'_> {
         // Independent chains hide the latency of the relaxed dot product.
         let chains = if self.relaxed && n <= 4 { 3 } else { 1 };
         let unroll = chains.max(2);
-        for k in 0..chains {
+        let (arm64, x64) = self.simd128_kernels();
+        let common = self.relaxed || arm64;
+        for k in 0..if common { chains } else { 0 } {
             for v in 0..n {
                 line!(self, 2, "v128_t p{k}_{v} = wasm_i32x4_const_splat(0);");
             }
         }
         line!(self, 2, "int j = 0;");
+        if x64 {
+            for v in 0..l.outputs / 4 {
+                line!(self, 2, "v128_t d{v} = wasm_i32x4_const_splat(0);");
+            }
+            line!(self, 2, "{}for (; j < count; ++j) {{", if arm64 { "if (nnue_wasm::kX64) " } else { "" });
+            let block = self.sparse_block(l, 0);
+            self.accumulate_bytes(3, "d", l.outputs / 4, &block);
+            line!(self, 2, "}}");
+        }
         for group in if self.relaxed { &[4, 2][..] } else { &[] } {
             line!(self, 2, "if (s.group1 >= {group}) for (; j + {group} <= count; j += {group}) {{");
             let blocks: Vec<_> = (0..*group).map(|k| self.sparse_block(l, k)).collect();
@@ -485,23 +521,25 @@ impl Emitter<'_> {
             }
             line!(self, 2, "}}");
         }
-        line!(self, 2, "for (; j + {unroll} <= count; j += {unroll}) {{");
-        let blocks: Vec<_> = (0..unroll).map(|k| self.sparse_block(l, k)).collect();
-        for v in 0..n {
-            for (k, block) in blocks.chunks(unroll / chains).enumerate() {
-                line!(self, 3, "{}", self.accumulate_blocks(&format!("p{k}_{v}"), v, block));
-            }
-        }
-        line!(self, 2, "}}");
-        line!(self, 2, "for (; j < count; ++j) {{");
-        let block = self.sparse_block(l, 0);
-        for v in 0..n {
-            line!(self, 3, "{}", self.accumulate_blocks(&format!("p0_{v}"), v, std::slice::from_ref(&block)));
-        }
-        line!(self, 2, "}}");
-        for k in 1..chains {
+        if common {
+            line!(self, 2, "for (; j + {unroll} <= count; j += {unroll}) {{");
+            let blocks: Vec<_> = (0..unroll).map(|k| self.sparse_block(l, k)).collect();
             for v in 0..n {
-                line!(self, 2, "p0_{v} = wasm_i32x4_add(p0_{v}, p{k}_{v});");
+                for (k, block) in blocks.chunks(unroll / chains).enumerate() {
+                    line!(self, 3, "{}", self.accumulate_blocks(&format!("p{k}_{v}"), v, block));
+                }
+            }
+            line!(self, 2, "}}");
+            line!(self, 2, "for (; j < count; ++j) {{");
+            let block = self.sparse_block(l, 0);
+            for v in 0..n {
+                line!(self, 3, "{}", self.accumulate_blocks(&format!("p0_{v}"), v, std::slice::from_ref(&block)));
+            }
+            line!(self, 2, "}}");
+            for k in 1..chains {
+                for v in 0..n {
+                    line!(self, 2, "p0_{v} = wasm_i32x4_add(p0_{v}, p{k}_{v});");
+                }
             }
         }
         let bias = |v: usize| format!("wasm_v128_load(s.b1 + {})", 4 * v);
@@ -510,7 +548,7 @@ impl Emitter<'_> {
                 let sum = if self.relaxed {
                     format!("wasm_i32x4_add({}, p0_{v})", bias(v))
                 } else {
-                    fold(&bias(v), &format!("p0_{}", 2 * v), &format!("p0_{}", 2 * v + 1))
+                    self.simd128_sum(bias(v), "p0_", "d", v)
                 };
                 line!(self, 2, "const v128_t l1_{v} = {sum};");
                 format!("l1_{v}")
@@ -598,7 +636,8 @@ impl Emitter<'_> {
         let n = self.partials(l.outputs);
         let block = |b: usize| (format!("s.w{id} + {}", b * 4 * l.outputs), format!("x{id}_{b}"));
         let all: Vec<_> = (0..blocks).map(block).collect();
-        for v in 0..n {
+        let (arm64, x64) = self.simd128_kernels();
+        for v in 0..if self.relaxed || arm64 { n } else { 0 } {
             let start = if self.relaxed {
                 format!("wasm_v128_load(s.b{id} + {})", 4 * v)
             } else {
@@ -608,6 +647,17 @@ impl Emitter<'_> {
         }
         // With a single block there is nothing to add as words.
         let grouped = self.relaxed && blocks.is_multiple_of(2);
+        if x64 {
+            for v in 0..l.outputs / 4 {
+                line!(self, 2, "v128_t d{id}_{v} = wasm_i32x4_const_splat(0);");
+            }
+            line!(self, 2, "{}{{", if arm64 { "if (nnue_wasm::kX64) " } else { "" });
+            for block in &all {
+                self.accumulate_bytes(3, &format!("d{id}_"), l.outputs / 4, block);
+            }
+            line!(self, 2, "}}{}", if arm64 { " else {" } else { "" });
+        }
+        let braces = grouped || (arm64 && x64);
         if grouped {
             let size = if blocks.is_multiple_of(4) { 4 } else { 2 };
             line!(self, 2, "if (s.group{id} >= {size}) {{");
@@ -620,14 +670,14 @@ impl Emitter<'_> {
             }
             line!(self, 2, "}} else {{");
         }
-        for first in (0..n).step_by(4) {
+        for first in (0..if self.relaxed || arm64 { n } else { 0 }).step_by(4) {
             for pair in all.chunks(2) {
                 for v in first..n.min(first + 4) {
-                    line!(self, 2 + grouped as usize, "{}", self.accumulate_blocks(&format!("p{id}_{v}"), v, pair));
+                    line!(self, 2 + braces as usize, "{}", self.accumulate_blocks(&format!("p{id}_{v}"), v, pair));
                 }
             }
         }
-        if grouped {
+        if braces {
             line!(self, 2, "}}");
         }
         if self.relaxed {
@@ -636,7 +686,7 @@ impl Emitter<'_> {
         (0..l.outputs / 4)
             .map(|v| {
                 let bias = format!("wasm_v128_load(s.b{id} + {})", 4 * v);
-                let sum = fold(&bias, &format!("p{id}_{}", 2 * v), &format!("p{id}_{}", 2 * v + 1));
+                let sum = self.simd128_sum(bias, &format!("p{id}_"), &format!("d{id}_"), v);
                 line!(self, 2, "const v128_t l{id}_{v} = {sum};");
                 format!("l{id}_{v}")
             })

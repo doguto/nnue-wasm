@@ -143,6 +143,14 @@ std::string parse_network(const uint8_t* data, size_t size, const NetworkShape& 
     return r.p == r.end ? "" : "trailing data: the shape does not match the file";
 }
 
+// The NaN that a division creates is negative on x64 and positive on arm64. Only the speed depends on the answer.
+inline bool is_x64() {
+    volatile float input = 0;
+    const float zero = input;
+    return __builtin_signbit(zero / zero);
+}
+inline const bool kX64 = is_x64();
+
 #ifdef __wasm_relaxed_simd__
 // x64 CPUs without AVX-VNNI need three instructions for a relaxed dot product, and saturate the sums of two products.
 inline bool slow_relaxed_dot() {

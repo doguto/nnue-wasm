@@ -2,12 +2,11 @@
 // Runs one implementation and prints its scores and the time per evaluation as JSON.
 const fs = require('fs');
 const path = require('path');
-
-const WARMUP_MS = 500;
-const MEASURE_MS = 700;
+const { measure } = require('./measure.js');
 
 const [script, network, gamesFile = path.join(__dirname, 'games.txt')] = process.argv.slice(2);
-const inputs = [path.join(network, 'nn.bin'), path.join(network, 'progress.bin'), gamesFile].map((file) => fs.readFileSync(file));
+const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0));  // only some networks have progress.bin
+const inputs = [path.join(network, 'nn.bin'), path.join(network, 'progress.bin'), gamesFile].map(read);
 
 function loadRust() {
   const module = new WebAssembly.Module(fs.readFileSync(script));
@@ -33,40 +32,13 @@ async function loadEmscripten() {
   });
   module.FS.mkdir('/eval');
   ['nn.bin', 'progress.bin', 'games.txt'].forEach((name, i) => module.FS.writeFile(`/eval/${name}`, inputs[i]));
-  if (module.addMessageListener) {
-    await new Promise((resolve) => {
-      module.addMessageListener((line) => line === 'readyok' && resolve());
-      const options = { Threads: 1, USI_Hash: 1, USI_OwnBook: false, BookFile: 'no_book', EvalDir: '/eval', FV_SCALE: 24 };
-      for (const [name, value] of Object.entries(options)) module.postMessage(`setoption name ${name} value ${value}`);
-      module.postMessage('isready');
-    });
-  }
-  const wasm = Object.fromEntries(['load', 'length', 'score', 'reset', 'run'].map((name) => [`bench_${name}`, module[`_bench_${name}`]]));
+  const wasm = await measure.prepare(module);
   return [wasm, wasm.bench_load()];
 }
 
 async function main() {
   const [wasm, games] = await (script.endsWith('.wasm') ? loadRust() : loadEmscripten());
-  if (!games) throw new Error('bench_load failed');
-  const measure = (limit) => {
-    let time = 0;
-    let evaluations = 0;
-    while (time < limit) {
-      for (let game = 0; game < games; ++game) {
-        wasm.bench_reset(game);
-        const start = performance.now();
-        wasm.bench_run(game);
-        time += performance.now() - start;
-        evaluations += wasm.bench_length(game);
-      }
-    }
-    return (time / evaluations) * 1e6;
-  };
-  measure(WARMUP_MS);
-  const ns = measure(MEASURE_MS);
-  const scores = Array.from({ length: games }, (_, game) =>
-    Array.from({ length: wasm.bench_length(game) }, (_, ply) => wasm.bench_score(game, ply)));
-  fs.writeSync(1, JSON.stringify({ ns, scores }));
+  fs.writeSync(1, JSON.stringify(measure.evaluate(wasm, games)));
   process.exit(0);
 }
 
