@@ -93,7 +93,7 @@ Other sizes work with a description of their own.
 
 ## Speed
 
-Compared with other Wasm implementations running the same networks (Tsuyouraou 11 mini / micro, width 4096 / 2048). GitHub Actions x64 (Xeon 6975P-C) and arm64, Node.js 24, 1 thread, median. See [`benchmarks/`](benchmarks/) for the conditions and how to reproduce (Japanese).
+Compared with other Wasm implementations running the same networks, for 7 networks. GitHub Actions x64 (Xeon 6975P-C) and arm64, Node.js 24, 1 thread, median. See [`benchmarks/`](benchmarks/) for the conditions and how to reproduce (Japanese).
 
 Time per evaluation, incremental update and inference together:
 
@@ -102,7 +102,12 @@ Time per evaluation, incremental update and inference together:
   <img alt="Time per evaluation" src="benchmarks/results/evaluation-light.svg">
 </picture>
 
-Search speed inside YaneuraOu: 1.5x to 1.7x the original with `relaxed`, about 1.4x with `simd128`.
+Search speed inside YaneuraOu. The number of searched nodes stays the same. Relative to YaneuraOu with the same instructions (HalfKP, HalfKP_vm and KP of width 256 gain only 1.04x to 1.07x, except with `simd128` on arm64):
+
+| | x64 | arm64 |
+| --- | --- | --- |
+| `relaxed` | 1.05x to 1.47x | 1.05x to 1.32x |
+| `simd128` | 1.04x to 1.39x | 1.30x to 1.52x |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">
