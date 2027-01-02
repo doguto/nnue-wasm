@@ -7,6 +7,7 @@
 | `YANEURAOU_REF` | 対応するやねうら王のコミット |
 | `yaneuraou.patch` | やねうら王への変更。`USE_NNUE_WASM` を定義したビルドで有効になる |
 | `include/nnue_wasm/yaneuraou.h` | 局面から特徴番号への変換と、評価関数ファイルの読み込み |
+| `include/nnue_wasm/move_ordering.h` | 駒を取らない手の採点と並べ替えの SIMD 版。探索の結果は変わらない |
 | `fetch.sh` | やねうら王を取得してパッチを当てる |
 | `self_play.js` | 自己対局による検証 |
 
@@ -36,7 +37,7 @@ make -C yaneuraou/source tournament COMPILER=em++ TARGET_CPU=WASM PYTHON=python3
 
 ## 検証
 
-`EXTRA_CPPFLAGS` に `-DNNUE_WASM_VERIFY` を足すと、評価のたびにやねうら王の実装と結果を比べ、違えば中断する。
+`EXTRA_CPPFLAGS` に `-DNNUE_WASM_VERIFY` を足すと、評価と手の並べ替えの結果をやねうら王の実装と比べ、違えば中断する。
 
 ```sh
 node $NNUE_WASM/integrations/yaneuraou/self_play.js . eval 10
