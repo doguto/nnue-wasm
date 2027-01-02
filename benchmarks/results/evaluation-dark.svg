@@ -3,88 +3,88 @@
 <text x="0" y="16" fill="#9c9c9c">µs per evaluation, lower is better</text>
 <text x="0" y="48" fill="#efefef" font-weight="600">4096 · x64</text>
 <text x="150" y="77" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M158 64h79.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="247.2" y="77" fill="#efefef">2.49</text>
+<path d="M158 64h58.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="226.2" y="77" fill="#efefef">1.80</text>
 <text x="150" y="103" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M158 90h95.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="263.2" y="103" fill="#efefef">2.96</text>
+<path d="M158 90h80.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="248.0" y="103" fill="#efefef">2.43</text>
 <text x="150" y="129" text-anchor="end" fill="#9c9c9c">ahoshogi</text>
-<path d="M158 116h104.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="272.6" y="129" fill="#efefef">3.25</text>
+<path d="M158 116h96.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="264.3" y="129" fill="#efefef">2.91</text>
 <text x="150" y="155" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M158 142h112.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="280.0" y="155" fill="#efefef">3.47</text>
-<text x="150" y="181" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M158 168h133.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="301.4" y="181" fill="#efefef">4.11</text>
-<text x="150" y="207" text-anchor="end" fill="#9c9c9c">chinpansy</text>
-<path d="M158 194h156.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="324.0" y="207" fill="#efefef">4.78</text>
+<path d="M158 142h107.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="275.5" y="155" fill="#efefef">3.23</text>
+<text x="150" y="181" text-anchor="end" fill="#9c9c9c">chinpansy</text>
+<path d="M158 168h123.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="291.1" y="181" fill="#efefef">3.69</text>
+<text x="150" y="207" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
+<path d="M158 194h125.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="293.3" y="207" fill="#efefef">3.75</text>
 <text x="150" y="233" text-anchor="end" fill="#9c9c9c">haitaka-variants</text>
-<path d="M158 220h177.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="345.6" y="233" fill="#efefef">5.43</text>
+<path d="M158 220h152.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="320.2" y="233" fill="#efefef">4.53</text>
 <path d="M158 60v182" stroke="#474747"/>
 <text x="465" y="48" fill="#efefef" font-weight="600">2048 · x64</text>
 <text x="615" y="77" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M623 64h44.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="677.5" y="77" fill="#efefef">1.45</text>
+<path d="M623 64h28.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="661.6" y="77" fill="#efefef">0.95</text>
 <text x="615" y="103" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M623 90h55.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="688.3" y="103" fill="#efefef">1.77</text>
+<path d="M623 90h44.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="677.0" y="103" fill="#efefef">1.39</text>
 <text x="615" y="129" text-anchor="end" fill="#9c9c9c">ahoshogi</text>
-<path d="M623 116h56.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="689.8" y="129" fill="#efefef">1.82</text>
+<path d="M623 116h48.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="681.9" y="129" fill="#efefef">1.53</text>
 <text x="615" y="155" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M623 142h59.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="692.7" y="155" fill="#efefef">1.91</text>
+<path d="M623 142h54.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="687.0" y="155" fill="#efefef">1.68</text>
 <text x="615" y="181" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M623 168h75.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="708.7" y="181" fill="#efefef">2.38</text>
+<path d="M623 168h65.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="698.9" y="181" fill="#efefef">2.03</text>
 <text x="615" y="207" text-anchor="end" fill="#9c9c9c">haitaka-variants</text>
-<path d="M623 194h93.6a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="726.6" y="207" fill="#efefef">2.92</text>
+<path d="M623 194h80.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="713.2" y="207" fill="#efefef">2.44</text>
 <path d="M623 60v156" stroke="#474747"/>
 <text x="0" y="278" fill="#efefef" font-weight="600">4096 · arm64</text>
 <text x="150" y="307" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M158 294h125.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="293.4" y="307" fill="#efefef">3.87</text>
+<path d="M158 294h121.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="289.4" y="307" fill="#efefef">3.63</text>
 <text x="150" y="333" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M158 320h132.1a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
-<text x="300.1" y="333" fill="#efefef">4.07</text>
+<path d="M158 320h127.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#338ced"/>
+<text x="295.2" y="333" fill="#efefef">3.80</text>
 <text x="150" y="359" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
-<path d="M158 346h140.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="308.7" y="359" fill="#efefef">4.32</text>
+<path d="M158 346h140.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="308.3" y="359" fill="#efefef">4.18</text>
 <text x="150" y="385" text-anchor="end" fill="#9c9c9c">haitaka-variants</text>
-<path d="M158 372h154.9a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="322.9" y="385" fill="#efefef">4.75</text>
+<path d="M158 372h157.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="325.3" y="385" fill="#efefef">4.67</text>
 <text x="150" y="411" text-anchor="end" fill="#9c9c9c">chinpansy</text>
-<path d="M158 398h195.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="363.2" y="411" fill="#efefef">5.96</text>
-<text x="150" y="437" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M158 424h209.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="377.4" y="437" fill="#efefef">6.38</text>
-<text x="150" y="463" text-anchor="end" fill="#9c9c9c">ahoshogi</text>
+<path d="M158 398h200.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="368.0" y="411" fill="#efefef">5.91</text>
+<text x="150" y="437" text-anchor="end" fill="#9c9c9c">ahoshogi</text>
+<path d="M158 424h210.5a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
+<text x="378.5" y="437" fill="#efefef">6.22</text>
+<text x="150" y="463" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
 <path d="M158 450h211.0a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H158z" fill="#6a6a6a"/>
-<text x="379.0" y="463" fill="#efefef">6.43</text>
+<text x="379.0" y="463" fill="#efefef">6.23</text>
 <path d="M158 290v182" stroke="#474747"/>
 <text x="465" y="278" fill="#efefef" font-weight="600">2048 · arm64</text>
 <text x="615" y="307" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (relaxed)</text>
-<path d="M623 294h67.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="700.8" y="307" fill="#efefef">2.15</text>
+<path d="M623 294h65.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="698.2" y="307" fill="#efefef">2.00</text>
 <text x="615" y="333" text-anchor="end" fill="#efefef" font-weight="600">nnue-wasm (simd128)</text>
-<path d="M623 320h73.4a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
-<text x="706.4" y="333" fill="#efefef">2.31</text>
+<path d="M623 320h71.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#338ced"/>
+<text x="704.2" y="333" fill="#efefef">2.18</text>
 <text x="615" y="359" text-anchor="end" fill="#9c9c9c">YaneuraOu (relaxed)</text>
 <path d="M623 346h75.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="708.2" y="359" fill="#efefef">2.37</text>
+<text x="708.2" y="359" fill="#efefef">2.30</text>
 <text x="615" y="385" text-anchor="end" fill="#9c9c9c">haitaka-variants</text>
-<path d="M623 372h83.7a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="716.7" y="385" fill="#efefef">2.62</text>
+<path d="M623 372h84.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="717.2" y="385" fill="#efefef">2.56</text>
 <text x="615" y="411" text-anchor="end" fill="#9c9c9c">ahoshogi</text>
-<path d="M623 398h108.2a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="741.2" y="411" fill="#efefef">3.35</text>
+<path d="M623 398h111.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="744.8" y="411" fill="#efefef">3.36</text>
 <text x="615" y="437" text-anchor="end" fill="#9c9c9c">YaneuraOu</text>
-<path d="M623 424h121.8a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
-<text x="754.8" y="437" fill="#efefef">3.76</text>
+<path d="M623 424h122.3a4 4 0 0 1 4 4v10a4 4 0 0 1 -4 4H623z" fill="#6a6a6a"/>
+<text x="755.3" y="437" fill="#efefef">3.66</text>
 <path d="M623 290v156" stroke="#474747"/>
 </svg>

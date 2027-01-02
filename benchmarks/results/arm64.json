@@ -4,35 +4,35 @@
   "node": "v24.24.0",
   "evaluation": {
     "micro": {
-      "nnue-wasm-relaxed": 2146,
-      "nnue-wasm-simd128": 2312,
-      "yaneuraou-relaxed": 2366,
-      "yaneuraou": 3759,
-      "haitaka": 2622,
-      "ahoshogi": 3353
+      "nnue-wasm-relaxed": 2005,
+      "nnue-wasm-simd128": 2181,
+      "yaneuraou-relaxed": 2297,
+      "yaneuraou": 3662,
+      "haitaka": 2558,
+      "ahoshogi": 3358
     },
     "mini": {
-      "nnue-wasm-relaxed": 3869,
-      "nnue-wasm-simd128": 4067,
-      "yaneuraou-relaxed": 4324,
-      "yaneuraou": 6378,
-      "chinpansy": 5955,
-      "haitaka": 4750,
-      "ahoshogi": 6426
+      "nnue-wasm-relaxed": 3635,
+      "nnue-wasm-simd128": 3802,
+      "yaneuraou-relaxed": 4183,
+      "yaneuraou": 6232,
+      "chinpansy": 5912,
+      "haitaka": 4675,
+      "ahoshogi": 6218
     }
   },
   "search": {
     "micro": {
-      "nnue-wasm-relaxed": 363526,
-      "nnue-wasm-simd128": 353131,
-      "yaneuraou-relaxed": 314197,
-      "yaneuraou": 253744
+      "nnue-wasm-relaxed": 411214,
+      "nnue-wasm-simd128": 394877,
+      "yaneuraou-relaxed": 338747,
+      "yaneuraou": 272220
     },
     "mini": {
-      "nnue-wasm-relaxed": 252175,
-      "nnue-wasm-simd128": 246160,
-      "yaneuraou-relaxed": 212026,
-      "yaneuraou": 177732
+      "nnue-wasm-relaxed": 281669,
+      "nnue-wasm-simd128": 273667,
+      "yaneuraou-relaxed": 234191,
+      "yaneuraou": 188760
     }
   }
 }
