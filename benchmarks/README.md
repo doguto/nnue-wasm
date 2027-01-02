@@ -31,4 +31,6 @@ benchmarks/local.sh <作業ディレクトリ>
 
 評価関数の取得、ビルド、計測をすべて行い、`result.json` に保存する。git、curl、7z、Python 3、Node.js 24、Rust が必要。周回数と評価関数も指定できる（例: `benchmarks/local.sh work 3 suisho5`）。
 
+`BROWSER=chromium`、`firefox`、`webkit` を指定すると、やねうら王と nnue-wasm を Node.js の代わりにブラウザで測る。Playwright が必要。
+
 `Benchmark` ワークフローは x64 と arm64 で実行し、結果を `x64.json` と `arm64.json` として成果物と実行ページに残す。これを `results/` に置いて `node benchmarks/chart.js benchmarks/results` を実行すると、グラフを更新できる。
