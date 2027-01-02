@@ -7,7 +7,8 @@ const WARMUP_MS = 500;
 const MEASURE_MS = 700;
 
 const [script, network, gamesFile = path.join(__dirname, 'games.txt')] = process.argv.slice(2);
-const inputs = [path.join(network, 'nn.bin'), path.join(network, 'progress.bin'), gamesFile].map((file) => fs.readFileSync(file));
+const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file) : Buffer.alloc(0));  // only some networks have progress.bin
+const inputs = [path.join(network, 'nn.bin'), path.join(network, 'progress.bin'), gamesFile].map(read);
 
 function loadRust() {
   const module = new WebAssembly.Module(fs.readFileSync(script));

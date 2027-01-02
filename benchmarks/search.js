@@ -1,5 +1,5 @@
 // node search.js <engine dir> <network dir>
-// Searches positions of games.txt to a fixed depth and prints the nodes and the speed as JSON.
+// Searches the positions of positions.txt to a fixed depth and prints the nodes and the speed as JSON.
 const fs = require('fs');
 const path = require('path');
 
@@ -7,7 +7,7 @@ const DEPTH = 12;
 
 const [engineDir, network] = process.argv.slice(2);
 const script = path.resolve(engineDir, 'yaneuraou.js');
-const games = fs.readFileSync(path.join(__dirname, 'games.txt'), 'utf8').trim().split('\n').map((line) => line.split(' '));
+const positions = fs.readFileSync(path.join(__dirname, 'positions.txt'), 'utf8').trim().split('\n');
 
 async function main() {
   const engine = await require(script)({
@@ -16,12 +16,12 @@ async function main() {
     locateFile: (file) => path.resolve(engineDir, file),
   });
   engine.FS.mkdir('/eval');
-  for (const file of ['nn.bin', 'progress.bin']) engine.FS.writeFile(`/eval/${file}`, fs.readFileSync(path.join(network, file)));
+  for (const file of fs.readdirSync(network)) engine.FS.writeFile(`/eval/${file}`, fs.readFileSync(path.join(network, file)));
 
   let waiting = null;
-  let last = null;
+  let nodes = 0;
   engine.addMessageListener((line) => {
-    last = line.match(/ nodes (\d+) nps \d+ .*time (\d+)/) ?? last;
+    nodes = Number(line.match(/^info .* nodes (\d+)/)?.[1] ?? nodes);
     if (line.startsWith(waiting?.prefix)) waiting.resolve();
   });
   const ask = (command, prefix) =>
@@ -33,22 +33,23 @@ async function main() {
   const options = { Threads: 1, USI_Hash: 64, USI_OwnBook: false, BookFile: 'no_book', EvalDir: '/eval', FV_SCALE: 24 };
   for (const [name, value] of Object.entries(options)) engine.postMessage(`setoption name ${name} value ${value}`);
 
-  const search = async (moves) => {
+  const search = async (position) => {
     await ask('isready', 'readyok');
     engine.postMessage('usinewgame');
-    engine.postMessage(`position startpos moves ${moves.join(' ')}`);
+    engine.postMessage(`position ${position}`);
+    const start = performance.now();
     await ask(`go depth ${DEPTH}`, 'bestmove');
-    return [Number(last[1]), Number(last[2])];
+    return [nodes, performance.now() - start];
   };
-  await search(games[0].slice(0, 20));  // warm-up
-  const nodes = [];
+  for (const position of positions.slice(0, 4)) await search(position);  // warm-up
+  const counts = [];
   let time = 0;
-  for (const moves of games) {
-    const [count, ms] = await search(moves.slice(0, moves.length >> 1));
-    nodes.push(count);
+  for (const position of positions) {
+    const [count, ms] = await search(position);
+    counts.push(count);
     time += ms;
   }
-  fs.writeSync(1, JSON.stringify({ nps: (nodes.reduce((a, b) => a + b) / time) * 1000, nodes }));
+  fs.writeSync(1, JSON.stringify({ nps: (counts.reduce((a, b) => a + b) / time) * 1000, nodes: counts }));
   process.exit(0);
 }
 

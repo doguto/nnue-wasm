@@ -1,0 +1,7 @@
+micro SFNN_ka2_2048_8_64_progress8 ka2_2048_8_64 ka2
+mini SFNN_ka2_4096_8_64_progress8 ka2_4096_8_64 ka2
+suisho5 NNUE halfkp_256_32_32 halfkp
+tanuki-wcsc33 NNUE_halfkp_1024x2_8_32 halfkp_1024_8_32 halfkp
+tanuki-denryu2 NNUE_HALFKP_VM_256X2_32_32 halfkpvm_256_32_32 halfkpvm
+halfkpe9 NNUE_HALFKPE9 halfkpe9_256_32_32 halfkpe9
+kp NNUE_KP256 kp_256_32_32 kp
