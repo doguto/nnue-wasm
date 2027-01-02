@@ -1,6 +1,6 @@
 // What node and the browsers share: evaluate.js, search.js and browser.js call this.
 (function (root) {
-  const DEPTH = 12;
+  const DEPTH = 10;
 
   const setOptions = (engine, hash) => {
     const options = { Threads: 1, USI_Hash: hash, USI_OwnBook: false, BookFile: 'no_book', EvalDir: '/eval', FV_SCALE: 24 };
@@ -42,7 +42,7 @@
     return { ns, scores };
   }
 
-  async function search(engine, positions, warmup = 4) {
+  async function search(engine, positions, warmup = 16) {
     let waiting = null;
     let nodes = 0;
     engine.addMessageListener((line) => {
