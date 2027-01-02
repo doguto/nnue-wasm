@@ -9,6 +9,7 @@ Tools for running NNUE (efficiently updatable neural networks) with WebAssembly 
 | `nnue-wasm-compiler/` | A Rust command that turns a network description and its weights into a specialized C++ header (wasm SIMD intrinsics) |
 | `nnue-wasm-runtime/` | A C++17 header-only library: incremental accumulator updates and `nn.bin` loading |
 | `integrations/yaneuraou/` | Integration with the shogi engine YaneuraOu |
+| `example/` | Running つようら王11micro in browsers and Node.js |
 
 ## Build
 

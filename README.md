@@ -9,6 +9,7 @@ NNUE（差分更新できる評価関数ネットワーク）を WebAssembly SIM
 | `nnue-wasm-compiler/` | Rust 製のコマンド。ネットワークの定義と重みから、専用の C++ ヘッダー（wasm SIMD intrinsics）を生成する |
 | `nnue-wasm-runtime/` | アキュムレータの差分更新と `nn.bin` の読み込みを行う C++17 のヘッダーオンリーライブラリ |
 | `integrations/yaneuraou/` | やねうら王への組み込み |
+| `example/` | つようら王11micro をブラウザと Node.js で動かす例 |
 
 ## ビルド
 
