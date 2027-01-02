@@ -1,3 +1,121 @@
+diff --git a/source/bitboard.h b/source/bitboard.h
+index ffc0d3d..71c467d 100644
+--- a/source/bitboard.h
++++ b/source/bitboard.h
+@@ -107,7 +107,7 @@ struct alignas(16) Bitboard
+ 	u64 p[2];
+ #endif
+ 
+-#if defined (USE_SSE2)
++#if defined (USE_SSE2) && !defined(USE_NNUE_WASM)
+ 	// SSE2が使えるときは代入等においてはSSE2を使ったコピーがなされて欲しい。
+ 
+ 	Bitboard& operator = (const Bitboard& rhs) { _mm_store_si128(&this->m, rhs.m); return *this; }
+diff --git a/source/movepick.cpp b/source/movepick.cpp
+index fdf957c..230d15e 100644
+--- a/source/movepick.cpp
++++ b/source/movepick.cpp
+@@ -17,6 +17,10 @@
+ #include "evaluate.h"
+ #endif
+ 
++#if defined(USE_NNUE_WASM)
++#include "nnue_wasm/move_ordering.h"
++#endif
++
+ namespace YaneuraOu {
+ #if !STOCKFISH
+ using Eval::PieceValue;
+@@ -384,6 +388,22 @@ void partial_insertion_sort(ExtMove* begin, ExtMove* end, int limit) {
+         }
+ }
+ 
++#if defined(NNUE_WASM_VERIFY)
++// The moves of nnue-wasm.
++thread_local std::vector<ExtMove> verified;
++
++bool is_verified(const ExtMove* begin, const ExtMove* end) {
++    return std::equal(begin, end, verified.begin(), verified.end(), [](const ExtMove& a, const ExtMove& b) {
++        return a.to_u32() == b.to_u32() && a.value == b.value;
++    });
++}
++
++void fail_verification() {
++    sync_cout << "info string Error! : nnue-wasm orders the moves differently" << sync_endl;
++    std::abort();
++}
++#endif
++
+ } // namespace
+ 
+ // 指し手オーダリング器
+@@ -566,6 +586,27 @@ ExtMove* MovePicker::generate_and_score() {
+     const auto* lph = quiets && ply < LOW_PLY_HISTORY_SIZE ? &(*lowPlyHistory)[ply] : nullptr;
+ #endif
+ 
++#if defined(USE_NNUE_WASM)
++    if constexpr (quiets)
++    {
++        if (!ml.size())
++            return cur;
++        namespace wasm = nnue_wasm::yaneuraou;
++        const auto entries = [](const auto& table) { return reinterpret_cast<const i16*>(&table); };
++        ExtMove* const last = wasm::score_quiets(
++          pos, ml.begin(), ml.end(), cur,
++          {entries(*mainHist), entries(*pawnHist),
++           {entries(*ch0), entries(*ch1), entries(*ch2), entries(*ch3), entries(*ch5)},
++           lph ? entries(*lph) : nullptr, ply},
++          threatByLesser);
++#if !defined(NNUE_WASM_VERIFY)
++        return last;
++#else
++        verified.assign(cur, last);
++#endif
++    }
++#endif
++
+     ExtMove* it = cur;
+     for (const Move move : ml)
+     {
+@@ -688,6 +729,18 @@ ExtMove* MovePicker::generate_and_score() {
+                 m.value = (*mainHist)[m.raw()] + (*ch0)[pc][to];
+         }
+     }
++#if defined(NNUE_WASM_VERIFY)
++    if constexpr (quiets)
++    {
++        // Other threads may have changed the shared histories in between.
++        thread_local int mismatches = 0;
++        mismatches = is_verified(cur, it) ? 0 : mismatches + 1;
++        if (mismatches == 100)
++            fail_verification();
++        if (mismatches)
++            return generate_and_score<Type>();
++    }
++#endif
+     return it;
+ }
+ 
+@@ -799,7 +852,19 @@ dispatch:
+ 
+             // 深さに応じた閾値で部分ソートする。浅い探索では全数ソートを避ける。
+             // goodQuietThresholdとは別の閾値であり、良いquietの全数ソートを保証しない。
++#if defined(NNUE_WASM_VERIFY)
++            verified.assign(cur, endCur);
++            if (!nnue_wasm::yaneuraou::sort_quiets(verified.data(), verified.data() + verified.size(), -3560 * depth))
++                verified.clear();
+             partial_insertion_sort(cur, endCur, -3560 * depth);
++            if (!verified.empty() && !is_verified(cur, endCur))
++                fail_verification();
++#elif defined(USE_NNUE_WASM)
++            if (!nnue_wasm::yaneuraou::sort_quiets(cur, endCur, -3560 * depth))
++                partial_insertion_sort(cur, endCur, -3560 * depth);
++#else
++            partial_insertion_sort(cur, endCur, -3560 * depth);
++#endif
+ 
+             stage = GOOD_QUIET;
+             [[fallthrough]];
 diff --git a/source/nnue/network.cpp b/source/nnue/network.cpp
 index 87a2f0a..3ac68ac 100644
 --- a/source/nnue/network.cpp

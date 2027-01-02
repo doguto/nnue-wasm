@@ -12,7 +12,7 @@
 using Scalar = scalar::Net;
 using Simd = simd::Net;
 
-static nnue_wasm::RawNetwork random_network(std::mt19937& rng) {
+static nnue_wasm::RawNetwork random_network(std::mt19937& rng, int range) {
     nnue_wasm::RawNetwork net;
     net.shape = Simd::shape();
     auto uniform = [&](int lo, int hi) { return std::uniform_int_distribution<int>(lo, hi)(rng); };
@@ -24,7 +24,7 @@ static nnue_wasm::RawNetwork random_network(std::mt19937& rng) {
             nnue_wasm::RawAffine a{s.inputs, s.outputs, {}, {}};
             for (int o = 0; o < s.outputs; ++o) a.biases.push_back(uniform(-20000, 20000));
             for (int i = 0; i < s.outputs * s.inputs; ++i)
-                a.weights.push_back(int8_t(rng() % 4 ? uniform(-12, 12) : uniform(-128, 127)));
+                a.weights.push_back(int8_t(rng() % 4 ? uniform(-12, 12) : uniform(-range, range - 1)));
             stack.push_back(a);
         }
     return net;
@@ -54,9 +54,6 @@ int main(int argc, char** argv) {
             Scalar::pack_feature(*a, feature, row.data());
             Simd::pack_feature(*b, feature, row.data());
         }
-        const auto raw = random_network(rng);
-        Scalar::pack(raw, *a);
-        Simd::pack(raw, *b);
     }
 
     constexpr int W = Simd::kWidth;
@@ -69,15 +66,23 @@ int main(int argc, char** argv) {
     };
     auto feature = [&] { return uint32_t(rng() % Simd::kFeatures); };
 
-    for (int i = 0; i < 8; ++i) {
-        uint32_t active[40];
-        for (auto& f : active) f = feature();
-        Scalar::refresh(*a, x[i].s, active, 40);
-        Simd::refresh(*b, x[i].v, active, 40);
-        expect(same(i), "refresh");
-    }
     for (int round = 0; round < 3000; ++round) {
         const int from = int(rng() % 8), to = int((from + 1 + rng() % 7) % 8);
+        // The largest weights decide how many products the kernels add as words.
+        if (round % 1000 == 0) {
+            if (argc == 1) {
+                const auto raw = random_network(rng, 128 >> round / 1000);
+                Scalar::pack(raw, *a);
+                Simd::pack(raw, *b);
+            }
+            for (int i = 0; i < 8; ++i) {
+                uint32_t active[40];
+                for (auto& f : active) f = feature();
+                Scalar::refresh(*a, x[i].s, active, 40);
+                Simd::refresh(*b, x[i].v, active, 40);
+                expect(same(i), "refresh");
+            }
+        }
         uint32_t removed[4], added[4];
         for (auto& f : removed) f = feature();
         for (auto& f : added) f = feature();
@@ -101,11 +106,15 @@ int main(int argc, char** argv) {
     }
     const uint32_t removed[2] = {feature(), feature()}, added[2] = {feature(), feature()};
     volatile int64_t sink = 0;
+    // V8 does not replace a running function with its optimized code, so the loop has to be called many times.
     auto measure = [&](auto body) {
+        auto batch = [&]() __attribute__((noinline)) {
+            for (int i = 0; i < 100; ++i) body(i);
+        };
         double best = 1e30;
         for (int repeat = 0; repeat < 12; ++repeat) {
             const auto start = std::chrono::steady_clock::now();
-            for (int i = 0; i < 20000; ++i) body(i);
+            for (int i = 0; i < 200; ++i) batch();
             best = std::min(best, std::chrono::duration<double, std::nano>(std::chrono::steady_clock::now() - start).count() / 20000);
         }
         return best;

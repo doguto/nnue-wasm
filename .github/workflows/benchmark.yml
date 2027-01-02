@@ -14,6 +14,7 @@ concurrency:
 
 env:
   RUSTUP_TOOLCHAIN: 1.100.1
+  EMSDK_VERSION: 7.0.5
   NETWORK_URL: https://image.nari-note.com/engine/20261201-a572de4
 
 jobs:
@@ -25,11 +26,9 @@ jobs:
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - name: Set up emsdk
         run: |
-          for version in 7.0.5 3.1.43; do
-            git clone --quiet --depth 1 --branch "$version" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk-$version"
-            "$RUNNER_TEMP/emsdk-$version/emsdk" install "$version"
-            "$RUNNER_TEMP/emsdk-$version/emsdk" activate "$version"
-          done
+          git clone --quiet --depth 1 --branch "$EMSDK_VERSION" https://github.com/emscripten-core/emsdk.git "$RUNNER_TEMP/emsdk"
+          "$RUNNER_TEMP/emsdk/emsdk" install "$EMSDK_VERSION"
+          "$RUNNER_TEMP/emsdk/emsdk" activate "$EMSDK_VERSION"
       - name: Download the networks
         run: |
           for network in micro mini; do
@@ -39,8 +38,7 @@ jobs:
           done
       - run: benchmarks/build.sh "$RUNNER_TEMP/networks" "$RUNNER_TEMP/bench"
         env:
-          EMSDK: ${{ runner.temp }}/emsdk-7.0.5
-          EMSDK_YANEURAOU: ${{ runner.temp }}/emsdk-3.1.43
+          EMSDK: ${{ runner.temp }}/emsdk
       - run: rm -rf "$RUNNER_TEMP/bench/work"
       - uses: actions/upload-artifact@v7
         with:

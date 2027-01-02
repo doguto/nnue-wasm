@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <memory>
@@ -40,6 +41,15 @@ class OwnedStorage {
 //                       FeatureList<kMaxChanged>& removed, FeatureList<kMaxChanged>& added);
 //     The position is the evaluated one, possibly several changes later.
 //     No change since then needed a refresh for this perspective, so its king has not moved.
+//   Optional, for features that depend on the square of a king:
+//   static constexpr int kBuckets;
+//   static int bucket(const Position&, int perspective);
+//     A refresh starts from the last one of the same bucket, where most features are the same.
+//   struct Snapshot {  // everything that active() depends on, for a given bucket
+//       void take(const Position&, int perspective);
+//       void difference(const Position&, int perspective, FeatureList<kMaxActive>& removed, FeatureList<kMaxActive>& added);
+//   };
+//     difference() goes from the snapshot to the position, and takes a new snapshot as well.
 // Storage:  int16_t* values(int frame, int perspective), Net::kWidth values aligned to 16 bytes for MaxPly + 1 frames.
 template<typename Net, typename Features, int MaxPly, typename Storage = OwnedStorage<Net, MaxPly + 1>>
 class AccumulatorStack {
@@ -52,6 +62,9 @@ class AccumulatorStack {
     void reset() {
         top_ = 0;
         frames_[0].view[0] = frames_[0].view[1] = nullptr;
+        // The weights may have changed.
+        if constexpr (kBuckets != 0)
+            for (int i = 0; i < 2 * kBuckets; ++i) cache_[i].valid = false;
     }
 
     // The returned change must describe the move before the next evaluate().
@@ -105,14 +118,48 @@ class AccumulatorStack {
         Change change;
     };
 
+    template<typename F>
+    static constexpr int buckets(decltype(F::kBuckets)*) { return F::kBuckets; }
+    template<typename F>
+    static constexpr int buckets(...) { return 0; }
+    static constexpr int kBuckets = buckets<Features>(nullptr);
+
+    template<typename F, int Buckets>
+    struct Entry {
+        alignas(64) int16_t values[Net::kWidth];
+        typename F::Snapshot snapshot;
+        bool valid;
+    };
+    template<typename F>
+    struct Entry<F, 0> {};
+    using CacheEntry = Entry<Features, kBuckets>;
+
     void refresh(const typename Net::Weights& weights, const Position& position, int perspective) {
-        FeatureList<Features::kMaxActive> active;
-        Features::active(position, perspective, active);
         int16_t* values = storage_.values(top_, perspective);
-        Net::refresh(weights, values, active.values, active.size);
         frames_[top_].view[perspective] = values;
+        if constexpr (kBuckets == 0) {
+            refresh_all(weights, position, perspective, values);
+        } else {
+            CacheEntry& entry = cache_[2 * Features::bucket(position, perspective) + perspective];
+            FeatureList<Features::kMaxActive> removed, added;
+            if (entry.valid) entry.snapshot.difference(position, perspective, removed, added);
+            else entry.snapshot.take(position, perspective);
+            if (entry.valid && removed.size + added.size < Features::kMaxActive)
+                Net::update(weights, entry.values, values, removed.values, removed.size, added.values, added.size);
+            else
+                refresh_all(weights, position, perspective, values);
+            std::copy(values, values + Net::kWidth, entry.values);
+            entry.valid = true;
+        }
     }
 
+    void refresh_all(const typename Net::Weights& weights, const Position& position, int perspective, int16_t* values) {
+        FeatureList<Features::kMaxActive> active;
+        Features::active(position, perspective, active);
+        Net::refresh(weights, values, active.values, active.size);
+    }
+
+    std::unique_ptr<CacheEntry[]> cache_{new CacheEntry[2 * kBuckets]};
     Storage storage_;
     std::unique_ptr<Frame[]> frames_;
     int top_ = 0;

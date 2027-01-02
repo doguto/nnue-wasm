@@ -1,38 +1,38 @@
 {
-  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
   "arch": "x64",
   "node": "v24.22.3",
   "evaluation": {
     "micro": {
-      "nnue-wasm-relaxed": 1450,
-      "nnue-wasm-simd128": 1773,
-      "yaneuraou-relaxed": 1905,
-      "yaneuraou": 2383,
-      "haitaka": 2916,
-      "ahoshogi": 1817
+      "nnue-wasm-relaxed": 946,
+      "nnue-wasm-simd128": 1392,
+      "yaneuraou-relaxed": 1681,
+      "yaneuraou": 2027,
+      "haitaka": 2440,
+      "ahoshogi": 1534
     },
     "mini": {
-      "nnue-wasm-relaxed": 2488,
-      "nnue-wasm-simd128": 2965,
-      "yaneuraou-relaxed": 3468,
-      "yaneuraou": 4106,
-      "chinpansy": 4782,
-      "haitaka": 5428,
-      "ahoshogi": 3245
+      "nnue-wasm-relaxed": 1802,
+      "nnue-wasm-simd128": 2434,
+      "yaneuraou-relaxed": 3231,
+      "yaneuraou": 3747,
+      "chinpansy": 3685,
+      "haitaka": 4527,
+      "ahoshogi": 2908
     }
   },
   "search": {
     "micro": {
-      "nnue-wasm-relaxed": 444883,
-      "nnue-wasm-simd128": 413299,
-      "yaneuraou-relaxed": 357468,
-      "yaneuraou": 329703
+      "nnue-wasm-relaxed": 716192,
+      "nnue-wasm-simd128": 613724,
+      "yaneuraou-relaxed": 490389,
+      "yaneuraou": 449298
     },
     "mini": {
-      "nnue-wasm-relaxed": 333324,
-      "nnue-wasm-simd128": 309082,
-      "yaneuraou-relaxed": 262720,
-      "yaneuraou": 239629
+      "nnue-wasm-relaxed": 538160,
+      "nnue-wasm-simd128": 455106,
+      "yaneuraou-relaxed": 352000,
+      "yaneuraou": 320035
     }
   }
 }

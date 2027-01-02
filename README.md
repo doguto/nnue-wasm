@@ -94,7 +94,7 @@ stack.pop();
 
 ## 速度
 
-同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64 と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
+同じ評価関数（つようら王11mini / 11micro、幅 4096 / 2048）を動かす Wasm の実装と比べた。GitHub Actions の x64（Xeon 6975P-C）と arm64、Node.js 24、1 スレッド、中央値。条件と再現手順は [`benchmarks/`](benchmarks/) に記載。
 
 差分計算と推論を合わせた、評価 1 回の時間。
 
@@ -103,7 +103,7 @@ stack.pop();
   <img alt="評価 1 回の時間" src="benchmarks/results/evaluation-light.svg">
 </picture>
 
-やねうら王に組み込んだときの探索速度。`relaxed` でも `simd128` でも、元の 1.3〜1.4 倍になる。
+やねうら王に組み込んだときの探索速度。`relaxed` で元の 1.5〜1.7 倍、`simd128` で約 1.4 倍になる。
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="benchmarks/results/search-dark.svg">

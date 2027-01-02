@@ -18,7 +18,7 @@
 
 - やねうら王は、既定では無効の高速化オプション `USE_LAZY_EVALUATE=4`、`USE_FINNY_TABLES`、`USE_FINNY_RESET` を有効にする。
 - `YaneuraOu (relaxed)` は、やねうら王の Stockfish 用の relaxed SIMD の処理を通常のビルドでも使うようにしたもの。
-- C++ の実装は emsdk 7.0.5 でビルドする。探索だけは、7.0.5 ではやねうら王が動かないため 3.1.43 を使う。
+- C++ の実装は emsdk 7.0.5 でビルドする。
 
 ## 実行
 
@@ -26,7 +26,7 @@
 
 ```sh
 rustup target add wasm32-unknown-unknown
-EMSDK=<emsdk 7.0.5> EMSDK_YANEURAOU=<emsdk 3.1.43> benchmarks/build.sh networks build
+EMSDK=<emsdk 7.0.5> benchmarks/build.sh networks build
 node benchmarks/run.js build networks result.json
 ```
 
